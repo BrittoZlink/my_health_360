@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><defs>
+<linearGradient id="gRing" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024">
+  <stop offset="0" stop-color="#785AFF"/><stop offset="0.5" stop-color="#00BEFF"/><stop offset="1" stop-color="#10DC96"/>
+</linearGradient>
+<linearGradient id="gM" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024">
+  <stop offset="0" stop-color="#10DC96"/><stop offset="1" stop-color="#00BEFF"/>
+</linearGradient>
+<linearGradient id="gTile" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#1E2642"/><stop offset="1" stop-color="#0A0D1C"/>
+</linearGradient>
+<filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="26"/></filter>
+<clipPath id="tileClip"><rect width="1024" height="1024" rx="0"/></clipPath>
+</defs><path d="M626.58 197.20 A335 335 0 1 1 397.42 197.20" fill="none" stroke="url(#gRing)" stroke-width="34" stroke-linecap="round"/><polygon points="463.20,173.26 368.70,141.68 411.11,258.20" fill="url(#gRing)"/><polyline points="342,626 342,396 417,516 450,516 487,631 532,411 567,516 600,516 682,396 682,626" fill="none" stroke="url(#gM)" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/></svg>
