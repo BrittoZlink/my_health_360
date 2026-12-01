@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.myhealth360.my_health_360"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
