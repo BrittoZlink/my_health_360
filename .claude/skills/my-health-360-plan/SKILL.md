@@ -1,0 +1,121 @@
+---
+name: my-health-360-plan
+description: Master feature plan, decisions and build order for the My Health 360 Flutter app (fitness and nutrition tracker, India first, Aura AI later). Use whenever implementing, extending or planning any feature of this app, or when the user says "next feature", "next phase" or asks what is planned.
+---
+
+# My Health 360: Plan and Decisions
+
+## Project facts
+- App name: **My Health 360**. Flutter and Dart. Project folder: `d:\Test\my_health_360`.
+- Flutter SDK: `D:\Installed Softwares\flutter` (Flutter 3.47.6, Dart 3.13.5). Platforms: android, ios, web. Org: `com.myhealth360`.
+- Market: **India first**. Android first, offline-first, small app size, works on low-end phones.
+- AI coach name: **Aura AI**. AI features are **postponed**. Build the non-AI features first, one at a time as the user asks.
+- Reference apps analysed: Healthify (Google Play id `com.healthifyme.basic`; also named "Healthify: AI Diet & Fitness" and "Healthify AI Weight Loss Coach"). Healthify's AI coach is Ria; ours is Aura AI.
+- Work style: the user picks features one by one. Confirm which phase or feature to do before building. Do not build AI features unless asked.
+
+## Logo (final: "Option 4", approved by the user)
+- Concept: "M" monogram whose middle becomes a heartbeat line, inside a 360-degree ring with an arrowhead. Emerald to cyan to blue gradient on a dark navy rounded tile.
+- Files in `assets/logo/`: `logo_icon.png` (rounded app icon), `logo_icon_square.png` (launcher icon source, no rounded corners), `logo_full.png` (horizontal, white background), `logo_full_dark.png` (horizontal, dark background).
+- Brand colours: emerald (16,220,150), cyan (0,190,255), violet/blue (120,90,255); dark navy tile (10,13,28) to (30,38,66).
+- Still to do: wire into pubspec assets, launcher icon and splash screen.
+
+## Technical choices
+- Feature-first folder structure. State: Riverpod. Local DB: SQLite via Drift. Charts: fl_chart. Notifications: flutter_local_notifications. Steps: pedometer plugin now, Health Connect later.
+- Light and dark theme. Units switchable (kg/lb, cm/ft). English first, Hindi next.
+
+## Phases and features
+NOTE: the original phase lists below are the feature catalogue. Where they differ from the "Phase mapping (final)" and "Module structure" sections further down, the final mapping wins (e.g. compass, steps and workouts are Phase 2; GPS running/cycling/two-wheeler and camera heart rate are Phase 3; blood pressure and eye tests are Phase 4).
+
+### Phase 1: Foundation
+1. Branding: launcher icon, splash screen, theme and palette.
+2. Onboarding: welcome slides, then profile setup (name, age, gender, height, weight, activity level, goal lose/maintain/gain, diet type veg/non-veg/egg/vegan).
+3. Health calculations: BMI, BMR, TDEE, daily calorie/protein/carb/fat targets, water target.
+4. Local storage: everything saved on device, works offline.
+5. App shell: bottom navigation (Home, Diary, Track, Progress, Profile).
+
+### Phase 2: Core tracking
+6. Food diary: breakfast/lunch/snacks/dinner; built-in Indian food database (roti, dal, rice, idli, dosa...) with calories and macros; Indian portions (katori, roti count, glass, piece); search, recent, favourites, custom foods, copy yesterday; daily summary with calories remaining and macro bars.
+7. Water tracker: quick-add buttons, daily goal, history.
+8. Weight and body measurements: weight log, optional waist/chest/hip, trend chart, goal progress.
+9. Activity and workouts: activity list (walking, running, cycling, yoga, gym, sports) with calories burned from duration; custom workouts; history.
+10. Step counter: phone sensor, daily goal, distance and calories.
+11. Sleep tracker: bedtime/wake time, sleep goal, quality rating, weekly view.
+
+### Phase 3: Insight and engagement
+12. Home dashboard: calorie ring, macros, water, steps, sleep at a glance, streak counter.
+13. Progress and reports: weekly/monthly charts (calories, weight, water, steps, sleep), weekly summary.
+14. Goals and achievements: badges, streaks, milestones.
+15. Reminders: meals, water, workouts, sleep, weigh-in, custom times.
+16. Settings: edit profile and goals, units, theme, language, notifications, data export (CSV/PDF) and backup.
+
+### Phase 4: Health extras (the "360" differentiator)
+17. Vitals log: blood pressure, blood sugar, heart rate, SpO2, charts and normal-range indicators.
+18. Medication reminders: medicines, doses, times.
+19. Health records: store reports and prescriptions with notes.
+20. Family profiles: track a parent's or child's health in one account.
+21. Health Connect sync: steps, sleep, heart rate from wearables.
+
+### Phase 5: Later
+22. Aura AI: chat coach, photo food recognition ("Aura Snap"), smart diet/workout plans, insights, voice. Must go through a backend proxy, never call the AI provider directly from the app. Use formulas and the food database for numbers (BMR, calories); use AI only for chat, photo recognition and plan generation. Safety guardrails: no diagnosis, no medication dosing, red-flag escalation, DPDP consent.
+23. Cloud account and backup (login, sync). Backend suggestion: Firebase for the MVP.
+24. Subscriptions and UPI payments (UPI AutoPay).
+25. More Indian languages, barcode scanning for packaged foods.
+26. Human coaching and doctor consults (needs medical/regulatory care).
+
+### Added by the user (sensor, outdoor and screening features)
+Analysed on 2026-12-01. Treat all as wellness/screening tools, not medical devices. Show disclaimers.
+27. Heart rate: phone-camera PPG (finger on camera + flash). Feasible and approximate. Show BPM, history, resting-rate trend, "not a medical device" notice. Also read heart rate from wearables via Health Connect. Needs `camera` permission.
+28. Blood pressure: a phone cannot measure it accurately. Do manual entry (systolic/diastolic/pulse), history, charts, AHA/WHO-style category colouring, and optional Bluetooth BP-cuff import later (BLE Blood Pressure profile or Health Connect). Do NOT ship camera-based BP estimation (unvalidated, misleading, regulatory risk).
+29. Eye / visual test: screen-based screening only. Visual acuity (tumbling-E or Snellen-style, distance and screen-size calibration needed), colour-vision test (Ishihara-style plates), Amsler grid, contrast and astigmatism-style checks. Always say it does not replace an eye exam. Store results over time and suggest seeing an optometrist when scores drop.
+30. Steps counter: Android step-counter sensor via pedometer plugin, Health Connect/Apple Health later; daily goal, distance, calories, history. Needs `ACTIVITY_RECOGNITION` permission.
+31. Running tracker: GPS tracking with start/pause/stop, live distance, pace, duration, calories, split times, route map, history. Needs location permission and an Android foreground service so tracking continues when the screen is off. Map: OpenStreetMap tiles (free) or Google Maps.
+32. Cycling tracker: same GPS engine as running with speed, avg/max speed, distance, elevation, calories (MET based).
+33. Two-wheeler (motorbike/scooter) trip tracker: same GPS engine; speed, distance, trip duration, route, trip history, optional speed alert. Add a safety note (do not use the phone while riding). Calories not shown (not exercise).
+34. Workouts: manual log and timers first (sets, reps, weight, rest timer, templates, history), built-in routines (home, gym, yoga, HIIT). Camera-based rep counting is a later idea.
+35. Compass with 8 directions (N, NE, E, SE, S, SW, W, NW): magnetometer + accelerometer, heading in degrees, rotating dial, calibration hint (figure-8), accuracy indicator, tilt compensation. Optional later: Qibla/true north using location and declination.
+Shared engine: build ONE activity-tracking service (GPS + timer + calories) reused by running, cycling and two-wheeler modes. Placement: running/cycling/two-wheeler/steps under an "Activity" tab; heart rate/BP/eye test under a "Vitals and Tests" area; compass under "Tools".
+Suggested phase placement: steps, workouts, compass and heart-rate camera in Phase 2/3; running, cycling, two-wheeler (GPS engine) in Phase 3; BP log and eye tests in Phase 4 with the vitals log.
+
+## Module structure (decided 2026-12-01)
+Each module is a self-contained feature folder under `lib/features/<module>/` (own screens, state, data, models). Shared code only in `lib/core/` (theme, db, utils, widgets, permissions, units). Modules must not import each other's internals; they talk through `core` services or public interfaces.
+
+| Module | Contains |
+|---|---|
+| `core` | theme, branding, Drift DB, units, permissions, health calculators (BMI/BMR/TDEE), shared widgets |
+| `onboarding_profile` | splash, onboarding, profile, goals, settings |
+| `nutrition` | food diary, Indian food DB, custom foods, water |
+| `body` | weight, body measurements, progress charts |
+| `activity` | steps, workouts, shared GPS tracking engine, running, cycling, two-wheeler |
+| `sleep` | sleep log and weekly view |
+| `vitals` | heart rate (camera), blood pressure log, glucose, SpO2, medications |
+| `eye_tests` | visual acuity, colour vision, Amsler grid, contrast/astigmatism |
+| `tools` | compass (8 directions), later Qibla/true north |
+| `dashboard_reports` | home dashboard, reports, achievements, streaks |
+| `reminders` | notifications for all modules |
+| `records_family` | health records, family profiles |
+| `aura_ai` | later: chat, snap, plans (via backend proxy) |
+
+## Phase mapping (final)
+- **Phase 1 Foundation:** `core`, `onboarding_profile` (branding/launcher/splash, onboarding, profile, calculators, local DB, app shell).
+- **Phase 2 Core tracking:** `nutrition` (diary + Indian food DB + water), `body` (weight/measurements), `activity` part 1 (steps, manual workouts + timers), `sleep`, `tools` (compass 8 directions).
+- **Phase 3 Activity + insight:** `activity` part 2 (GPS engine, running, cycling, two-wheeler; OpenStreetMap maps), `vitals` part 1 (heart rate via camera), `dashboard_reports`, `reminders`, achievements, settings extras, export.
+- **Phase 4 Health extras (360):** `vitals` part 2 (blood pressure log, glucose, SpO2, medication reminders), `eye_tests` (letter chart + colour test first; Amsler/astigmatism later), `records_family`, Health Connect sync.
+- **Phase 5 Later:** `aura_ai`, cloud account/backup, subscriptions + UPI, more languages, barcode scan, coaching/doctor consults.
+Decisions: maps = OpenStreetMap (free); eye test v1 = letter chart + colour test only; BP = manual/BLE only, no camera BP.
+
+## India-specific notes
+- Food data: base on ICMR-NIN IFCT 2017 composition tables and open derived datasets.
+- Condition-aware modes later: diabetes, PCOS, thyroid, heart-healthy. Keep as wellness guidance, not medical advice.
+- Privacy: follow the DPDP Act 2023 (explicit consent, deletion, parental consent for under-18s). Encrypt health data.
+
+## Progress log
+(Update this section as features are completed.)
+- [x] Flutter project created (`flutter create`, default template).
+- [x] Logo designed and approved (Option 4), 4 files in `assets/logo/`.
+- [x] Plan extended with heart rate, BP, eye test, steps, running, cycling, two-wheeler, workouts, compass; module structure and final phase mapping saved (2026-12-01).
+- [x] Phase 1 DONE (2026-12-01): launcher icon + native splash generated from logo, splash, 3-slide onboarding, profile form, BMI (Asia-Pacific)/BMR/TDEE/macro/water targets, app shell (Home, Diary, Track, Profile), theme (light/dark/system), reset-all-data.
+- [x] Phase 2 DONE (2026-12-01): nutrition (food diary, ~100 Indian foods, custom foods, favourites, recents, copy-from-previous-day, water), body (weight + waist/chest/hip, trend chart, goal progress; weight log updates profile targets), activity part 1 (steps via pedometer, manual workouts with MET calories, stopwatch + rest timer), sleep (log, weekly chart, goal), tools (8-direction compass).
+- Storage note: data is stored as JSON in shared_preferences behind small notifiers (works on all platforms, no codegen). Move to SQLite/Drift when data volume or Phase 3 reports need it.
+- Build check status: `flutter analyze` clean, `flutter test` 9/9 pass, `flutter build web --release` OK. Android/iOS builds NOT verified: this PC has no Android SDK (flutter doctor), no Chrome, and Visual Studio lacks the C++ workload. Sensors (steps, compass) are untested on a real device.
+- [ ] Phase 3 not started. Next: GPS engine (running/cycling/two-wheeler), camera heart rate, dashboard/reports, reminders, export.
+- (old) Phase 1 note: Next step: wire logo as launcher icon and splash, then onboarding.
