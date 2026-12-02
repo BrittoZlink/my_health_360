@@ -28,6 +28,7 @@ class FoodEntry {
     required this.protein,
     required this.carbs,
     required this.fat,
+    this.fibre = 0,
   });
 
   final String id;
@@ -42,11 +43,13 @@ class FoodEntry {
   final double protein;
   final double carbs;
   final double fat;
+  final double fibre; // g per serving; 0 when unknown
 
   double get totalKcal => kcal * qty;
   double get totalProtein => protein * qty;
   double get totalCarbs => carbs * qty;
   double get totalFat => fat * qty;
+  double get totalFibre => fibre * qty;
 
   factory FoodEntry.fromFood({
     required FoodItem food,
@@ -66,6 +69,7 @@ class FoodEntry {
         protein: food.protein,
         carbs: food.carbs,
         fat: food.fat,
+        fibre: food.fibre,
       );
 
   FoodEntry copyForDate(DateTime d) => FoodEntry(
@@ -80,6 +84,7 @@ class FoodEntry {
         protein: protein,
         carbs: carbs,
         fat: fat,
+        fibre: fibre,
       );
 
   Map<String, dynamic> toJson() => {
@@ -94,6 +99,7 @@ class FoodEntry {
         'protein': protein,
         'carbs': carbs,
         'fat': fat,
+        'fibre': fibre,
       };
 
   factory FoodEntry.fromJson(Map<String, dynamic> j) => FoodEntry(
@@ -108,15 +114,20 @@ class FoodEntry {
         protein: (j['protein'] as num).toDouble(),
         carbs: (j['carbs'] as num).toDouble(),
         fat: (j['fat'] as num).toDouble(),
+        // Entries saved before fibre tracking: fill in from the built-in food list.
+        fibre: (j['fibre'] as num?)?.toDouble() ??
+            builtInFibre(j['foodId'] as String) ??
+            0,
       );
 }
 
 class DayTotals {
-  const DayTotals(this.kcal, this.protein, this.carbs, this.fat);
+  const DayTotals(this.kcal, this.protein, this.carbs, this.fat, [this.fibre = 0]);
   final double kcal;
   final double protein;
   final double carbs;
   final double fat;
+  final double fibre;
 }
 
 class FoodLogNotifier extends Notifier<List<FoodEntry>> {
@@ -156,6 +167,7 @@ class FoodLogNotifier extends Notifier<List<FoodEntry>> {
             protein: e.protein,
             carbs: e.carbs,
             fat: e.fat,
+            fibre: e.fibre,
           )
         else
           e
@@ -182,14 +194,15 @@ final entriesForDayProvider = Provider.family<List<FoodEntry>, String>(
 
 final dayTotalsProvider = Provider.family<DayTotals, String>((ref, day) {
   final list = ref.watch(entriesForDayProvider(day));
-  var k = 0.0, p = 0.0, c = 0.0, f = 0.0;
+  var k = 0.0, p = 0.0, c = 0.0, f = 0.0, fi = 0.0;
   for (final e in list) {
     k += e.totalKcal;
     p += e.totalProtein;
     c += e.totalCarbs;
     f += e.totalFat;
+    fi += e.totalFibre;
   }
-  return DayTotals(k, p, c, f);
+  return DayTotals(k, p, c, f, fi);
 });
 
 // ---- Custom foods + favourites ------------------------------------------
@@ -210,9 +223,10 @@ class CustomFoodsNotifier extends Notifier<List<FoodItem>> {
     required double protein,
     required double carbs,
     required double fat,
+    double fibre = 0,
   }) async {
     final item = FoodItem('custom_${DateTime.now().microsecondsSinceEpoch}', name, 'Custom',
-        serving, kcal, protein, carbs, fat);
+        serving, kcal, protein, carbs, fat, fibre);
     state = [...state, item];
     await _store.write(state.map((e) => e.toJson()).toList());
     return item;

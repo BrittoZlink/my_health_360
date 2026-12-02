@@ -77,6 +77,45 @@ Analysed on 2026-12-01. Treat all as wellness/screening tools, not medical devic
 Shared engine: build ONE activity-tracking service (GPS + timer + calories) reused by running, cycling and two-wheeler modes. Placement: running/cycling/two-wheeler/steps under an "Activity" tab; heart rate/BP/eye test under a "Vitals and Tests" area; compass under "Tools".
 Suggested phase placement: steps, workouts, compass and heart-rate camera in Phase 2/3; running, cycling, two-wheeler (GPS engine) in Phase 3; BP log and eye tests in Phase 4 with the vitals log.
 
+### Added from Healthify analysis (2026-12-02)
+Gap features found in Healthify (com.healthifyme.basic) that the plan did not already have. Sources: App Store listing, Wikipedia, Healthify store pages, third-party reviews. The Play Store page and healthifyme.com feature pages could not be read (client-rendered / HTTP 403), so items marked (unverified) come from third-party text only. Already planned and NOT repeated: food diary, water, weight, sleep, steps, workouts, reminders, Aura AI coach and Aura Snap photo logging, barcode scan (Phase 5), human coaching (item 26), subscriptions (item 24), Health Connect (item 21).
+
+Nutrition (module `nutrition`)
+36. Quick text logging: type "2 roti and dal" and parse into diary entries with a rule-based parser (no AI). Phase 3.
+37. Voice meal logging: speak the meal, convert speech to text, reuse the item 36 parser. Phase 3 or 5.
+38. Meal health score: rule-based score per meal and per day from macros, fibre, sugar and portion. Phase 3. (Healthify's Snap also gives a health score.)
+39. Fibre tracking: add fibre to every food, meal and daily target, not just protein/carb/fat. Phase 2 follow-up.
+40. Much larger food database: Healthify claims 20,000+ Indian foods plus worldwide foods; ours is about 100. Grow in stages from ICMR-NIN IFCT 2017 and open data. Phase 3.
+41. Recipes with ingredient lists and per-serving nutrition; add a recipe to the diary in one tap. Phase 3.
+42. Grocery list generated from a meal plan or recipes. Phase 4.
+43. Smart diet plan: personalised daily/weekly meal plan from calorie target, diet type and region. Template-based first (no AI), AI-generated later in Aura AI. Phase 4.
+44. Food rating: mark a food or meal as healthy / okay / limit, with a reason. Rule-based first, AI later. Phase 3 (goes with item 38).
+45. Auto Snap: log food photos found in the phone gallery without opening the app. Needs gallery permission, privacy consent and image recognition. Phase 5 with Aura Snap.
+46. Meal journal: free-text note and mood per meal. Phase 3.
+47. Hand-washing tracker (Healthify lists it, unverified): count and remind. Low priority, Phase 4.
+
+Activity (module `activity`)
+48. Large activity list: Healthify lists 1,000+ activities with MET values; ours is a short list. Expand the MET table. Phase 3.
+49. Workout and yoga plans on request: no-equipment home workouts and yoga plans generated per goal and time available. Template plans first, AI later. Phase 4.
+
+Insights (modules `dashboard_reports`, `aura_ai`)
+50. Personalised insights and actionables: short "what to do next" cards from the diary, weight, water, sleep and steps. Rule-based in Phase 3, AI-written later.
+51. Aura AI abilities modelled on Ria (Phase 5): meal plans, recipes, grocery list, "what should I eat now", rate a food, health education, insights on logs, workout and yoga plans, real-time voice conversation. Same safety rules as item 22.
+
+Devices and integrations (modules `activity`, `vitals`, `body`)
+52. Wearable and platform sync beyond Health Connect: Samsung Health, Google Fit, Fitbit, Garmin, Apple Health, Apple Watch (Healthify lists these). Android via Health Connect first, Apple Health when the iOS build ships. Phase 4.
+53. Smart scale import: body fat, muscle mass, protein mass and bone mass (Healthify sells a scale). Bluetooth (BLE body composition profile) or Health Connect import, plus a body-composition section in `body`. Phase 4.
+54. Continuous glucose monitor (CGM) import: Healthify sells a 14-day Abbott Libre sensor tied to its app (unverified details). Only a later idea; first do manual glucose log (vitals part 2) and show glucose against meals. Phase 5.
+55. Voice assistant skill (Healthify has an Alexa skill, 2019): low priority, Phase 5.
+
+Programs, community and partners (Phase 5, optional)
+56. Condition programs: obesity, diabetes, cardiovascular prevention, built with medical partners (Healthify partners with Medanta, Apollo, Manipal). Needs doctors and regulatory care. Same rule as item 26.
+57. Counselling / mental wellness (Healthify announced HealthifySense in 2020, availability unconfirmed): mood log and counselling access. Later, after a mood/stress check-in in `vitals`.
+58. Challenges and community (unverified, third-party reports): daily/weekly challenges, shared progress, groups. Needs a backend (item 23). Phase 5.
+59. Partner commerce (Healthify pilots, 2020, historical): healthy-restaurant ordering (Swiggy), gym/studio booking (Fitternity), grocery ordering (Milkbasket). Optional, Phase 5.
+60. Pricing model for reference: Healthify is free with in-app purchases; Smart Plan and Healthify+ are paid, AI + human coach is the top tier. Use as input for item 24 (free core; paid plans, Aura AI and coaching).
+Not found in Healthify (do not copy by assumption): intermittent-fasting tracker, reports section, meditation.
+
 ## Module structure (decided 2026-12-01)
 Each module is a self-contained feature folder under `lib/features/<module>/` (own screens, state, data, models). Shared code only in `lib/core/` (theme, db, utils, widgets, permissions, units). Modules must not import each other's internals; they talk through `core` services or public interfaces.
 
@@ -97,11 +136,27 @@ Each module is a self-contained feature folder under `lib/features/<module>/` (o
 | `aura_ai` | later: chat, snap, plans (via backend proxy) |
 
 ## Phase mapping (final)
-- **Phase 1 Foundation:** `core`, `onboarding_profile` (branding/launcher/splash, onboarding, profile, calculators, local DB, app shell).
-- **Phase 2 Core tracking:** `nutrition` (diary + Indian food DB + water), `body` (weight/measurements), `activity` part 1 (steps, manual workouts + timers), `sleep`, `tools` (compass 8 directions).
-- **Phase 3 Activity + insight:** `activity` part 2 (GPS engine, running, cycling, two-wheeler; OpenStreetMap maps), `vitals` part 1 (heart rate via camera), `dashboard_reports`, `reminders`, achievements, settings extras, export.
-- **Phase 4 Health extras (360):** `vitals` part 2 (blood pressure log, glucose, SpO2, medication reminders), `eye_tests` (letter chart + colour test first; Amsler/astigmatism later), `records_family`, Health Connect sync.
-- **Phase 5 Later:** `aura_ai`, cloud account/backup, subscriptions + UPI, more languages, barcode scan, coaching/doctor consults.
+(Updated 2026-12-02 with the Healthify items 36 to 60. Item numbers refer to the catalogue above.)
+- **Phase 1 Foundation (DONE):** `core`, `onboarding_profile` (branding/launcher/splash, onboarding, profile, calculators, local DB, app shell).
+- **Phase 2 Core tracking (DONE, one follow-up):** `nutrition` (diary + Indian food DB + water), `body` (weight/measurements), `activity` part 1 (steps, manual workouts + timers), `sleep`, `tools` (compass 8 directions). Follow-up: item 39 fibre tracking DONE 2026-12-02; compass verified by the user; steps check and green develop APK build still to confirm.
+- **Phase 3 Activity + insight (NEXT):**
+  - `activity` part 2: shared GPS engine (start/pause/stop, distance, pace, calories, splits, foreground service), running, cycling, two-wheeler, OpenStreetMap maps; item 48 large activity/MET list.
+  - `vitals` part 1: heart rate via camera.
+  - `dashboard_reports`: home dashboard, weekly/monthly charts, weekly summary, achievements/streaks; item 50 rule-based insight cards.
+  - `reminders` (all modules), settings extras, CSV/PDF export and backup, Hindi language.
+  - `nutrition` upgrades: items 36 text quick-log, 37 voice logging (Phase 3 or 5), 38 meal health score, 40 bigger food database, 41 recipes with ingredients, 44 healthy/okay/limit rating, 46 meal journal.
+  - Likely move storage from shared_preferences to Drift here.
+- **Phase 4 Health extras (360):**
+  - `vitals` part 2: blood pressure log (manual/BLE), glucose, SpO2, medication reminders, range charts; item 47 hand-washing tracker.
+  - `eye_tests`: letter chart + colour test first; Amsler/astigmatism later.
+  - `records_family`, Health Connect sync; item 52 more wearable sync (Samsung Health, Google Fit, Fitbit, Garmin, Apple Health); item 53 smart-scale body composition import.
+  - `nutrition`/`activity` plans: item 42 grocery list, item 43 template-based smart diet plan, item 49 workout and yoga plans.
+- **Phase 5 Later:**
+  - `aura_ai` (backend proxy only): chat, Aura Snap, smart plans, insights, voice; item 51 Ria-style abilities; item 45 Auto Snap.
+  - Platform: cloud account/backup, subscriptions + UPI (informed by item 60), more languages, barcode scan.
+  - Services: human coaching, doctor consults.
+  - Healthify-inspired extras: 54 CGM import, 55 voice assistant skill, 56 condition programs, 57 counselling/mood, 58 challenges/community, 59 partner commerce.
+- **Cross-cutting:** wellness disclaimers, DPDP consent, encrypted health data; real signing keystore before any Play Store release.
 Decisions: maps = OpenStreetMap (free); eye test v1 = letter chart + colour test only; BP = manual/BLE only, no camera BP.
 
 ## India-specific notes
@@ -116,6 +171,7 @@ Decisions: maps = OpenStreetMap (free); eye test v1 = letter chart + colour test
 - [x] Plan extended with heart rate, BP, eye test, steps, running, cycling, two-wheeler, workouts, compass; module structure and final phase mapping saved (2026-12-01).
 - [x] Phase 1 DONE (2026-12-01): launcher icon + native splash generated from logo, splash, 3-slide onboarding, profile form, BMI (Asia-Pacific)/BMR/TDEE/macro/water targets, app shell (Home, Diary, Track, Profile), theme (light/dark/system), reset-all-data.
 - [x] Phase 2 DONE (2026-12-01): nutrition (food diary, ~100 Indian foods, custom foods, favourites, recents, copy-from-previous-day, water), body (weight + waist/chest/hip, trend chart, goal progress; weight log updates profile targets), activity part 1 (steps via pedometer, manual workouts with MET calories, stopwatch + rest timer), sleep (log, weekly chart, goal), tools (8-direction compass).
+- [x] Healthify gap analysis added to the plan as items 36 to 60 (2026-12-02). Placement: items 36, 38, 40, 41, 44, 46, 48, 50 in Phase 3; 39 as a Phase 2 follow-up; 42, 43, 47, 49, 52, 53 in Phase 4; 37 in Phase 3 or 5; 45, 51, 54 to 59 in Phase 5.
 - Storage note: data is stored as JSON in shared_preferences behind small notifiers (works on all platforms, no codegen). Move to SQLite/Drift when data volume or Phase 3 reports need it.
 - Build check status: `flutter analyze` clean, `flutter test` 9/9 pass, `flutter build web --release` OK. Android/iOS builds NOT verified: this PC has no Android SDK (flutter doctor), no Chrome, and Visual Studio lacks the C++ workload. Sensors (steps, compass) are untested on a real device.
 - [x] GitHub + CI (2026-12-01): repo https://github.com/BrittoZlink/my_health_360 (public). Branches `main` and `develop`. `.github/workflows/build-apk.yml` runs ONLY on push to `develop`: Java 17, Flutter 3.47.6 stable, `flutter pub get`, `analyze`, `test`, `flutter build apk --release`, then uploads the APK artifact `my-health-360-apk-<run number>` with `retention-days: 7` (auto-deleted after 7 days). On build failure a step prints Gradle errors as run annotations (readable via the public API without a login). Pushes to `main` do not build.
@@ -124,5 +180,9 @@ Decisions: maps = OpenStreetMap (free); eye test v1 = letter chart + colour test
 - Git state: `develop` = dfca3e5, `main` = 643443a (merge of develop; PR #1 develop->main was merged by the user on GitHub). Never force-push; main had a remote merge commit, so always `git fetch` first and merge, not overwrite.
 - Auth notes (no secrets here): `gh` token in the keyring is invalid; pushes work through Git Credential Manager. API calls via `gh` need the user to run `gh auth login -h github.com` themselves. The auto-mode classifier blocked extracting the stored git credential for API use, so do not try that. Never ask for or store passwords/tokens in files, remotes or this skill. The user pasted an account password and a PAT in chat earlier; they were advised to rotate/revoke them.
 - Workflow-file pitfall: do not write a literal carriage return or `'\r'` inside the workflow YAML via Python string replace (it broke the file and produced a run with no jobs).
+- [x] Fibre tracking + compass smoothing (2026-12-02, uncommitted until the user says): fibre g per serving added to all 101 built-in foods (estimates), custom foods, diary entries (old entries back-filled from the built-in list), day totals, a Fibre bar on Home and Diary, and the add-food sheet. Fibre target = 14 g per 1000 kcal clamped to 25-40 g (`HealthCalc.fibreTargetG`). Compass: heading now smoothed on the short way round 0/360 (`smoothHeading`), one stream subscription per screen, and the calibration warning only fires on Android low accuracy (>35; Android reports 15/30/45). Tests 12/12, analyze clean. User already verified install + compass on a phone (steps check pending).
+- [x] South Indian foods (2026-12-02, uncommitted): 82 Kerala and Tamil Nadu items added to `indian_foods.dart` (food list now 183): 10 chutneys/sides (coconut, peanut, tomato, tomato thokku, onion, pudina, coriander, podi, pickle, papad), rasam, kootu, kuzhambus, avial, thoran, olan, stew, fish/prawn/chicken/mutton/beef curries and fries, Chicken 65/Chettinad, rice dishes, tiffin (appam, puttu, idiyappam, parotta, dosa and pongal variants), vadas, bajjis, Kerala snacks, fruits, filter coffee, payasam. New categories 'Chutneys & sides' and 'South Indian'. All values are estimates (kcal, macros, fibre) to be replaced with IFCT values in item 40. Items must stay grouped by category in the file (the add-food list groups consecutive rows).
+- Micronutrient decision: do NOT add per-food micronutrients in Phase 2 (no verified IFCT numbers in the app yet; guessing would mislead). Revisit with item 40 (bigger food DB, Phase 3) and then track only India-relevant ones: iron, calcium, vitamin B12, vitamin D, sodium, added sugar.
+- [x] Per-phase build list updated in "Phase mapping (final)" with items 36 to 60 (2026-12-02).
 - [ ] Phase 3 not started. Next: GPS engine (running/cycling/two-wheeler), camera heart rate, dashboard/reports, reminders, export. Before that: confirm the develop APK build is green and the APK downloads/installs on a real phone to test steps and compass.
 - Open decisions: none blocking. Defaults chosen: OpenStreetMap, eye test v1 = letter chart + colour test, BP manual/BLE only.

@@ -240,6 +240,7 @@ class _QuantitySheetState extends ConsumerState<_QuantitySheet> {
             macro('Protein', f.protein * _qty, AppColors.protein),
             macro('Carbs', f.carbs * _qty, AppColors.carbs),
             macro('Fat', f.fat * _qty, AppColors.fat),
+            macro('Fibre', f.fibre * _qty, AppColors.fibre),
           ]),
           const SizedBox(height: 22),
           FilledButton(
@@ -275,10 +276,11 @@ class _CustomFoodDialogState extends ConsumerState<_CustomFoodDialog> {
   final _p = TextEditingController();
   final _c = TextEditingController();
   final _f = TextEditingController();
+  final _fi = TextEditingController();
 
   @override
   void dispose() {
-    for (final c in [_name, _serving, _kcal, _p, _c, _f]) {
+    for (final c in [_name, _serving, _kcal, _p, _c, _f, _fi]) {
       c.dispose();
     }
     super.dispose();
@@ -323,6 +325,8 @@ class _CustomFoodDialogState extends ConsumerState<_CustomFoodDialog> {
                 _num(_c, 'Carbs (g)'),
                 const SizedBox(height: 10),
                 _num(_f, 'Fat (g)'),
+                const SizedBox(height: 10),
+                _num(_fi, 'Fibre (g)'),
               ],
             ),
           ),
@@ -339,6 +343,7 @@ class _CustomFoodDialogState extends ConsumerState<_CustomFoodDialog> {
                     protein: parseNum(_p.text) ?? 0,
                     carbs: parseNum(_c.text) ?? 0,
                     fat: parseNum(_f.text) ?? 0,
+                    fibre: parseNum(_fi.text) ?? 0,
                   );
               if (context.mounted) Navigator.pop(context, item);
             },

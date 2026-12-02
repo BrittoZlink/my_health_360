@@ -59,6 +59,7 @@ class HealthTargets {
     required this.tdee,
     required this.calories,
     required this.macros,
+    required this.fibreG,
     required this.waterMl,
     required this.idealMinKg,
     required this.idealMaxKg,
@@ -69,6 +70,7 @@ class HealthTargets {
   final double tdee;
   final int calories;
   final Macros macros;
+  final int fibreG;
   final int waterMl;
   final double idealMinKg;
   final double idealMaxKg;
@@ -139,6 +141,9 @@ class HealthCalc {
     return Macros(proteinG: protein, carbsG: carbs < 0 ? 0 : carbs, fatG: fat);
   }
 
+  /// Daily fibre goal: 14 g per 1,000 kcal (IOM/WHO guidance), kept between 25 and 40 g.
+  static int fibreTargetG(int calories) => (calories * 14 / 1000).round().clamp(25, 40);
+
   static int waterTargetMl(double weightKg) {
     final ml = weightKg * 35;
     return (ml / 50).round() * 50;
@@ -164,6 +169,7 @@ class HealthCalc {
       tdee: tdeeValue,
       calories: cal,
       macros: macros(calories: cal, weightKg: weightKg, goal: goal),
+      fibreG: fibreTargetG(cal),
       waterMl: waterTargetMl(weightKg),
       idealMinKg: 18.5 * m * m,
       idealMaxKg: 22.9 * m * m,

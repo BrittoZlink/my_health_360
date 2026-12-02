@@ -24,35 +24,66 @@ String compassDirectionName(String abbr) => const {
       'NW': 'North-west',
     }[abbr]!;
 
-class CompassScreen extends StatelessWidget {
+/// Moves [current] towards [target] along the shortest way round the circle,
+/// so 359 -> 1 turns 2 degrees (not 358) and the needle never spins backwards.
+/// [alpha] 0..1: higher follows the sensor faster, lower is steadier.
+double smoothHeading(double current, double target, {double alpha = 0.2}) {
+  var diff = ((target - current) % 360 + 540) % 360 - 180; // -180..180
+  if (diff.abs() < 0.4) return current; // ignore sensor jitter
+  return ((current + alpha * diff) % 360 + 360) % 360;
+}
+
+class CompassScreen extends StatefulWidget {
   const CompassScreen({super.key});
 
-  bool get _supported =>
+  @override
+  State<CompassScreen> createState() => _CompassScreenState();
+}
+
+class _CompassScreenState extends State<CompassScreen> {
+  static bool get _supported =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
 
+  // One subscription for the screen's life, so rebuilds never resubscribe.
+  late final Stream<double?>? _headings = _supported ? _smoothed() : null;
+  double? _accuracy;
+
+  Stream<double?>? _smoothed() {
+    final raw = FlutterCompass.events;
+    if (raw == null) return null;
+    double? cur;
+    return raw.map((e) {
+      _accuracy = e.accuracy;
+      final h = e.heading;
+      if (h == null) return null;
+      final target = ((h % 360) + 360) % 360;
+      return cur = cur == null ? target : smoothHeading(cur!, target);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final events = _supported ? FlutterCompass.events : null;
+    final stream = _headings;
     return Scaffold(
       appBar: AppBar(title: const Text('Compass')),
-      body: events == null
+      body: stream == null
           ? const _Message('The compass needs a phone with a magnetic sensor (Android or iOS).')
-          : StreamBuilder<CompassEvent>(
-              stream: events,
+          : StreamBuilder<double?>(
+              stream: stream,
               builder: (context, snap) {
                 if (snap.hasError) {
                   return const _Message('Could not read the compass sensor.');
                 }
-                final heading = snap.data?.heading;
                 if (snap.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
                 }
+                final heading = snap.data;
                 if (heading == null) {
                   return const _Message('This device has no compass sensor.');
                 }
-                return _CompassView(heading: (heading + 360) % 360, accuracy: snap.data?.accuracy);
+                return _CompassView(heading: heading, accuracy: _accuracy);
               },
             ),
     );
@@ -76,8 +107,9 @@ class _CompassView extends StatelessWidget {
   Widget build(BuildContext context) {
     final dir = compassDirection(heading);
     final text = Theme.of(context).textTheme;
-    // accuracy on Android is the sensor error in degrees; large = needs calibration.
-    final poor = accuracy != null && accuracy! > 25;
+    // Android reports 15 (high), 30 (medium) or 45 (low) degrees; medium is common
+    // and fine, so only warn on low accuracy.
+    final poor = accuracy != null && accuracy! > 35;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [

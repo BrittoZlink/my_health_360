@@ -58,6 +58,18 @@ void main() {
     });
   });
 
+  group('Fibre', () {
+    test('target is 14 g per 1000 kcal, kept between 25 and 40 g', () {
+      expect(HealthCalc.fibreTargetG(1200), 25);
+      expect(HealthCalc.fibreTargetG(2000), 28);
+      expect(HealthCalc.fibreTargetG(3500), 40);
+    });
+    test('built-in lookup for back-filling old diary entries', () {
+      expect(builtInFibre('rajma'), 7.5);
+      expect(builtInFibre('custom_123'), isNull);
+    });
+  });
+
   group('Compass', () {
     test('8 directions with correct boundaries', () {
       expect(compassDirection(0), 'N');
@@ -72,6 +84,14 @@ void main() {
       expect(compassDirection(359), 'N');
       expect(compassDirection(-45), 'NW');
     });
+
+    test('smoothing takes the short way round 0/360 and ignores jitter', () {
+      expect(smoothHeading(359, 1, alpha: 1), closeTo(1, 1e-9));
+      expect(smoothHeading(1, 359, alpha: 1), closeTo(359, 1e-9));
+      expect(smoothHeading(90, 90.2), 90); // below the dead band
+      final step = smoothHeading(350, 10); // 20 deg away, alpha 0.2 -> +4
+      expect(step, closeTo(354, 1e-9));
+    });
   });
 
   group('Food database', () {
@@ -81,6 +101,8 @@ void main() {
       for (final f in kIndianFoods) {
         expect(f.kcal, greaterThanOrEqualTo(0), reason: f.name);
         expect(kFoodCategories, contains(f.category), reason: f.name);
+        expect(f.fibre, greaterThanOrEqualTo(0), reason: f.name);
+        expect(f.fibre, lessThanOrEqualTo(f.carbs), reason: '${f.name} fibre is part of carbs');
         // Energy from macros should be in the same ballpark as the listed kcal.
         final macroKcal = f.protein * 4 + f.carbs * 4 + f.fat * 9;
         if (f.kcal >= 50) {
