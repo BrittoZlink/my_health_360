@@ -109,6 +109,12 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                           value: totals.fat,
                           target: (targets?.macros.fatG ?? 60).toDouble(),
                           color: AppColors.fat),
+                      const SizedBox(width: 12),
+                      MacroBar(
+                          label: 'Fibre',
+                          value: totals.fibre,
+                          target: (targets?.fibreG ?? 30).toDouble(),
+                          color: AppColors.fibre),
                     ],
                   ),
                 ],

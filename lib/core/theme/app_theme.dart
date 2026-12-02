@@ -10,6 +10,7 @@ class AppColors {
   static const protein = Color(0xFF4A8BFF);
   static const carbs = Color(0xFFFFB020);
   static const fat = Color(0xFFFF6B8A);
+  static const fibre = Color(0xFF10DC96);
   static const water = Color(0xFF00BEFF);
   static const sleep = Color(0xFF7A5AFF);
   static const steps = Color(0xFF10DC96);
