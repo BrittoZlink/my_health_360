@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app.dart';
@@ -12,6 +12,7 @@ import '../../core/widgets/widgets.dart';
 import '../dashboard_reports/report_data.dart';
 import '../nutrition/nutrition_state.dart';
 import '../onboarding_profile/profile_state.dart';
+import '../reminders/reminders_state.dart';
 import '../reminders/ui/reminders_screen.dart';
 import 'data_export.dart';
 
@@ -128,6 +129,10 @@ class SettingsScreen extends ConsumerWidget {
               ListTile(
                 leading: const Icon(Icons.notifications_active_outlined),
                 title: Text(context.tr('Reminders')),
+                subtitle: Text(() {
+                  final r = ref.watch(remindersProvider);
+                  return r.allPaused ? 'Paused' : (r.anyEnabled ? 'On' : 'Off');
+                }()),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const RemindersScreen())),

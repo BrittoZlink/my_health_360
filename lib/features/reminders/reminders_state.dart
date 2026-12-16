@@ -27,12 +27,15 @@ class RemindersNotifier extends Notifier<ReminderConfig> {
     await ref.read(sharedPrefsProvider).setString(_key, jsonEncode(next.toJson()));
     // Asking here (not at app start) means the prompt appears when the user
     // switches something on and understands why.
-    if (next.anyEnabled) await ReminderService.requestPermission();
+    if (next.active) await ReminderService.requestPermission();
     await ReminderService.rescheduleAll(next);
   }
 
   Future<void> update(ReminderConfig Function(ReminderConfig c) change) =>
       _apply(change(state));
+
+  /// Master switch. Pausing keeps every setting and only stops the alarms.
+  Future<void> setAllPaused(bool paused) => _apply(state.copyWith(allPaused: paused));
 
   Future<void> addCustom({required String title, required int minute, Set<int> days = const {}}) async {
     final slot = nextCustomSlot(state.custom);

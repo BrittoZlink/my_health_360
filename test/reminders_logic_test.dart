@@ -101,6 +101,23 @@ void main() {
       expect(back.custom.single.days, {1, 2});
     });
 
+    test('master switch pauses everything but keeps the settings', () {
+      final c = const ReminderConfig()
+          .copyWith(waterEnabled: true, lunch: const MealReminder(enabled: true, minute: 780));
+      expect(c.active, isTrue);
+      expect(buildSchedule(c), isNotEmpty);
+
+      final paused = c.copyWith(allPaused: true);
+      expect(paused.active, isFalse);
+      expect(paused.anyEnabled, isTrue); // settings are kept
+      expect(buildSchedule(paused), isEmpty);
+
+      final back = ReminderConfig.fromJson(paused.toJson());
+      expect(back.allPaused, isTrue);
+      expect(back.waterEnabled, isTrue);
+      expect(buildSchedule(back.copyWith(allPaused: false)), isNotEmpty);
+    });
+
     test('an empty or old map gives the defaults', () {
       final c = ReminderConfig.fromJson(const {});
       expect(c.anyEnabled, isFalse);

@@ -103,6 +103,7 @@ class ReminderConfig {
     this.weighInDay = 1,
     this.weighInMinute = 7 * 60,
     this.custom = const [],
+    this.allPaused = false,
   });
 
   final MealReminder breakfast, lunch, snack, dinner;
@@ -119,6 +120,9 @@ class ReminderConfig {
   final int weighInDay;
   final int weighInMinute;
   final List<CustomReminder> custom;
+
+  /// Master switch: when true no reminder fires, but every setting is kept.
+  final bool allPaused;
 
   ReminderConfig copyWith({
     MealReminder? breakfast,
@@ -138,6 +142,7 @@ class ReminderConfig {
     int? weighInDay,
     int? weighInMinute,
     List<CustomReminder>? custom,
+    bool? allPaused,
   }) =>
       ReminderConfig(
         breakfast: breakfast ?? this.breakfast,
@@ -157,6 +162,7 @@ class ReminderConfig {
         weighInDay: weighInDay ?? this.weighInDay,
         weighInMinute: weighInMinute ?? this.weighInMinute,
         custom: custom ?? this.custom,
+        allPaused: allPaused ?? this.allPaused,
       );
 
   Map<String, dynamic> toJson() => {
@@ -177,6 +183,7 @@ class ReminderConfig {
         'weighInDay': weighInDay,
         'weighInMinute': weighInMinute,
         'custom': custom.map((e) => e.toJson()).toList(),
+        'allPaused': allPaused,
       };
 
   factory ReminderConfig.fromJson(Map<String, dynamic> j) {
@@ -202,10 +209,11 @@ class ReminderConfig {
       custom: ((j['custom'] as List?) ?? const [])
           .map((e) => CustomReminder.fromJson(e as Map<String, dynamic>))
           .toList(),
+      allPaused: j['allPaused'] as bool? ?? false,
     );
   }
 
-  /// True when at least one reminder will fire.
+  /// True when at least one reminder is switched on (even if all are paused).
   bool get anyEnabled =>
       breakfast.enabled ||
       lunch.enabled ||
@@ -216,6 +224,9 @@ class ReminderConfig {
       sleepEnabled ||
       weighInEnabled ||
       custom.any((c) => c.enabled);
+
+  /// True when notifications will really be delivered.
+  bool get active => !allPaused && anyEnabled;
 }
 
 // ---- Notification ids ------------------------------------------------------
@@ -257,6 +268,7 @@ DateTime nextOccurrence(DateTime now, int minuteOfDay, {int? weekday}) {
 /// All notifications for [c].
 List<ReminderSpec> buildSchedule(ReminderConfig c) {
   final out = <ReminderSpec>[];
+  if (c.allPaused) return out;
   void meal(int id, MealReminder m, String title, String body) {
     if (m.enabled) {
       out.add(ReminderSpec(id: id, title: title, body: body, minuteOfDay: m.minute));

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -87,9 +87,14 @@ class _RouteMapState extends State<RouteMap> {
                         color: widget.follow ? AppColors.blue : Colors.redAccent, size: 26),
                   ),
               ]),
-            SimpleAttributionLayer(
-              alignment: Alignment.bottomLeft,
-              builder: (_) => const Text('OpenStreetMap contributors'),
+            // flutter_map still reads the old Material theme internally; the
+            // bridge supplies it. Remove once flutter_map moves to material_ui.
+            // ignore: deprecated_member_use
+            MaterialUiCompatibilityBridge(
+              child: SimpleAttributionLayer(
+                alignment: Alignment.bottomLeft,
+                builder: (_) => const Text('OpenStreetMap contributors'),
+              ),
             ),
           ],
         ),

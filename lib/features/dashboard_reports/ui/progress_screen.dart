@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
@@ -14,7 +14,9 @@ import '../../onboarding_profile/profile_state.dart';
 import '../achievements.dart';
 import '../insights.dart';
 import '../report_data.dart';
+import '../../../core/storage/storage.dart' show dateOnly;
 import 'achievements_screen.dart';
+import 'day_view.dart';
 import '../../../core/i18n/i18n.dart';
 
 /// Weekly / monthly charts, the weekly summary, streaks and insights.
@@ -26,11 +28,14 @@ class ProgressScreen extends ConsumerStatefulWidget {
 }
 
 class _ProgressScreenState extends ConsumerState<ProgressScreen> {
+  /// 7, 30 or 90 for the range tabs; 0 for the Day tab.
   int _days = 7;
+  DateTime _day = dateOnly(DateTime.now());
 
   @override
   Widget build(BuildContext context) {
-    final stats = ref.watch(dayStatsProvider(_days));
+    final dayMode = _days == 0;
+    final stats = ref.watch(dayStatsProvider(dayMode ? 7 : _days));
     final goals = ref.watch(dailyGoalsProvider);
     final summary = summarize(stats);
     final weekStats = ref.watch(dayStatsProvider(7));
@@ -71,11 +76,19 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
               ButtonSegment(value: 7, label: Text(context.tr('Week'))),
               ButtonSegment(value: 30, label: Text(context.tr('Month'))),
               ButtonSegment(value: 90, label: Text(context.tr('3 months'))),
+              ButtonSegment(value: 0, label: Text(context.tr('Day'))),
             ],
             selected: {_days},
-            onSelectionChanged: (s) => setState(() => _days = s.first),
+            onSelectionChanged: (s) => setState(() {
+              _days = s.first;
+              // The Day tab always opens on today.
+              if (_days == 0) _day = dateOnly(DateTime.now());
+            }),
           ),
           const SizedBox(height: 14),
+          if (dayMode)
+            DayProgressView(day: _day, onChanged: (d) => setState(() => _day = d))
+          else ...[
           _StreakRow(streaks: streaks),
           const SizedBox(height: 12),
           _SummaryCard(summary: summary, goals: goals, days: _days, units: units),
@@ -142,6 +155,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                   builder: (_) => AchievementsScreen(achievements: achievements, streaks: streaks))),
             ),
           ),
+          ],
         ],
       ),
     );

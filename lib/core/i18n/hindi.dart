@@ -189,4 +189,6 @@ const Map<String, String> kHindi = {
   'MY HEALTH 360': 'माय हेल्थ 360',
   'My Health 360': 'माय हेल्थ 360',
   'Get started': 'शुरू करें',
+  'Day': 'दिन',
+  'Back to today': 'आज पर वापस जाएं',
 };

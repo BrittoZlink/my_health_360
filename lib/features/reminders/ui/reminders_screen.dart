@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -78,7 +78,7 @@ class RemindersScreen extends ConsumerWidget {
           else
             FutureBuilder<bool>(
               future: ReminderService.notificationsAllowed(),
-              builder: (context, snap) => snap.data == false && c.anyEnabled
+              builder: (context, snap) => snap.data == false && c.active
                   ? Card(
                       child: ListTile(
                         leading: const Icon(Icons.notifications_off_outlined, color: Colors.amber),
@@ -95,6 +95,34 @@ class RemindersScreen extends ConsumerWidget {
                     )
                   : const SizedBox.shrink(),
             ),
+          Card(
+            color: c.allPaused ? Colors.amber.withValues(alpha: 0.12) : null,
+            child: SwitchListTile(
+              secondary: Icon(
+                  c.allPaused ? Icons.notifications_paused_outlined : Icons.notifications_active,
+                  color: c.allPaused ? Colors.amber : AppColors.emerald),
+              title: Text(context.tr('Reminders'),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(c.allPaused
+                  ? 'Paused. Nothing will ring. Your settings are saved.'
+                  : c.anyEnabled
+                      ? 'On. Switch this off to pause every reminder at once.'
+                      : 'On. Switch on the reminders you want below.'),
+              value: !c.allPaused,
+              onChanged: (on) async {
+                await n.setAllPaused(!on);
+                if (context.mounted) {
+                  toast(context,
+                      on ? 'Reminders are back on' : 'All reminders paused');
+                }
+              },
+            ),
+          ),
+          AbsorbPointer(
+            absorbing: c.allPaused,
+            child: Opacity(
+              opacity: c.allPaused ? 0.45 : 1,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SectionTitle('Meals'),
           Card(
             child: Column(children: [
@@ -256,6 +284,9 @@ class RemindersScreen extends ConsumerWidget {
                   ),
               ]),
             ),
+              ]),
+            ),
+          ),
           const SizedBox(height: 20),
           if (ReminderService.supported)
             OutlinedButton.icon(
