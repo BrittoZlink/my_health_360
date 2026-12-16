@@ -59,4 +59,15 @@ void main() {
     expect(find.text('Food diary'), findsOneWidget);
     expect(find.text('Breakfast  -  0 kcal'), findsOneWidget);
   });
+
+  testWidgets('Hindi language shows translated text', (tester) async {
+    SharedPreferences.setMockInitialValues({'language_v1': 'hi'});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(AppRoot(prefs: prefs));
+    expect(find.text('माय हेल्थ 360'), findsOneWidget);
+    expect(find.text('MY HEALTH 360'), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('छोड़ें'), findsOneWidget); // Skip
+  });
 }

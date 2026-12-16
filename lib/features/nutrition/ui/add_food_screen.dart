@@ -4,7 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../data/indian_foods.dart';
+import '../health_score.dart';
 import '../nutrition_state.dart';
+import 'food_rating_chip.dart';
+import 'quick_log_screen.dart';
+import 'recipes_screen.dart';
+import '../../../core/i18n/i18n.dart';
 
 class AddFoodScreen extends ConsumerStatefulWidget {
   const AddFoodScreen({super.key, required this.meal, required this.day});
@@ -59,16 +64,30 @@ class _AddFoodScreenState extends ConsumerState<AddFoodScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text('Add to ${widget.meal.label}'),
-          bottom: const TabBar(tabs: [
+          actions: [
+            IconButton(
+              tooltip: 'Quick log (type or speak)',
+              icon: const Icon(Icons.bolt, color: AppColors.cyan),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => QuickLogScreen(meal: widget.meal, day: widget.day))),
+            ),
+            IconButton(
+              tooltip: 'Recipes',
+              icon: const Icon(Icons.menu_book_outlined),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => RecipesScreen(meal: widget.meal, day: widget.day))),
+            ),
+          ],
+          bottom: TabBar(tabs: [
             Tab(text: 'All'),
-            Tab(text: 'Recent'),
-            Tab(text: 'Favourites'),
+            Tab(text: context.tr('Recent')),
+            Tab(text: context.tr('Favourites')),
           ]),
         ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _createCustom,
           icon: const Icon(Icons.add),
-          label: const Text('Custom food'),
+          label: Text(context.tr('Custom food')),
         ),
         body: Column(
           children: [
@@ -154,7 +173,17 @@ class _FoodList extends ConsumerWidget {
       }
       rows.add(ListTile(
         title: Text(f.name),
-        subtitle: Text('${f.serving}  -  ${f.kcal.round()} kcal'),
+        subtitle: Wrap(
+          spacing: 8,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (f.category == 'Recipe' && !groupByCategory)
+              const Text('Recipe', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
+            Text('${f.serving}  -  ${f.kcal.round()} kcal'),
+            FoodRatingChip(food: f),
+          ],
+        ),
         onTap: () => onTap(f),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -210,7 +239,17 @@ class _QuantitySheetState extends ConsumerState<_QuantitySheet> {
           Text(f.name, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text('1 serving = ${f.serving}', style: text.bodySmall),
-          const SizedBox(height: 18),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              FoodRatingChip(food: f),
+              const SizedBox(width: 8),
+              Flexible(child: Text(rateFood(f).reason, style: text.bodySmall)),
+            ],
+          ),
+          const SizedBox(height: 14),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -299,7 +338,7 @@ class _CustomFoodDialogState extends ConsumerState<_CustomFoodDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Custom food'),
+        title: Text(context.tr('Custom food')),
         content: SingleChildScrollView(
           child: Form(
             key: _form,
@@ -309,13 +348,13 @@ class _CustomFoodDialogState extends ConsumerState<_CustomFoodDialog> {
                 TextFormField(
                   controller: _name,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Food name'),
+                  decoration: InputDecoration(labelText: context.tr('Food name')),
                   validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _serving,
-                  decoration: const InputDecoration(labelText: 'Serving (e.g. 1 katori)'),
+                  decoration: InputDecoration(labelText: context.tr('Serving (e.g. 1 katori)')),
                 ),
                 const SizedBox(height: 10),
                 _num(_kcal, 'Calories per serving (kcal)', required: true),
@@ -332,7 +371,7 @@ class _CustomFoodDialogState extends ConsumerState<_CustomFoodDialog> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('Cancel'))),
           TextButton(
             onPressed: () async {
               if (!_form.currentState!.validate()) return;
@@ -347,7 +386,7 @@ class _CustomFoodDialogState extends ConsumerState<_CustomFoodDialog> {
                   );
               if (context.mounted) Navigator.pop(context, item);
             },
-            child: const Text('Save'),
+            child: Text(context.tr('Save')),
           ),
         ],
       );

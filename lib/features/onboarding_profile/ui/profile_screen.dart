@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app.dart';
 import '../../../core/health/health_calc.dart';
-import '../../../core/storage/storage.dart';
+import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/units/units.dart';
 import '../../../core/widgets/widgets.dart';
 import '../profile_state.dart';
+import '../../settings/settings_screen.dart';
+import '../../vitals/ui/heart_rate_screen.dart';
 import 'profile_form_screen.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -15,9 +17,7 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(profileProvider);
-    final theme = ref.watch(themeModeProvider);
-    final stepGoal = ref.watch(stepGoalProvider);
-    final sleepGoal = ref.watch(sleepGoalProvider);
+    final units = ref.watch(unitsProvider);
     if (p == null) return const SizedBox.shrink();
     final t = p.targets;
     final text = Theme.of(context).textTheme;
@@ -33,7 +33,7 @@ class ProfileScreen extends ConsumerWidget {
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(title: Text(context.tr('Profile'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
@@ -59,7 +59,7 @@ class ProfileScreen extends ConsumerWidget {
                           children: [
                             Text(p.name, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                             Text(
-                              '${p.age} yrs - ${p.gender.label} - ${p.heightCm.round()} cm - ${p.weightKg.toStringAsFixed(1)} kg',
+                              '${p.age} yrs - ${p.gender.label} - ${units.formatHeight(p.heightCm)} - ${units.formatWeight(p.weightKg)}',
                               style: text.bodySmall,
                             ),
                           ],
@@ -83,7 +83,7 @@ class ProfileScreen extends ConsumerWidget {
               ),
             ),
           ),
-          const SectionTitle('Daily targets'),
+          SectionTitle(context.tr('Daily targets')),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(18),
@@ -98,7 +98,7 @@ class ProfileScreen extends ConsumerWidget {
                   const SizedBox(height: 14),
                   Text(
                     'Goal: ${p.goal.label}. Healthy weight range for your height: '
-                    '${t.idealMinKg.toStringAsFixed(0)}-${t.idealMaxKg.toStringAsFixed(0)} kg.',
+                    '${units.weightValue(t.idealMinKg).toStringAsFixed(0)}-${units.formatWeight(t.idealMaxKg, decimals: 0)}.',
                     style: text.bodySmall,
                     textAlign: TextAlign.center,
                   ),
@@ -106,131 +106,42 @@ class ProfileScreen extends ConsumerWidget {
               ),
             ),
           ),
-          const SectionTitle('Settings'),
+          SectionTitle(context.tr('Settings')),
           Card(
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.brightness_6_outlined),
-                  title: const Text('Theme'),
-                  trailing: DropdownButton<ThemeMode>(
-                    value: theme,
-                    underline: const SizedBox.shrink(),
-                    items: const [
-                      DropdownMenuItem(value: ThemeMode.system, child: Text('System')),
-                      DropdownMenuItem(value: ThemeMode.light, child: Text('Light')),
-                      DropdownMenuItem(value: ThemeMode.dark, child: Text('Dark')),
-                    ],
-                    onChanged: (m) {
-                      if (m != null) ref.read(themeModeProvider.notifier).set(m);
-                    },
-                  ),
+                  leading: const Icon(Icons.settings_outlined),
+                  title: Text(context.tr('Settings')),
+                  subtitle: const Text('Language, units, theme, goals, reminders, export and backup'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.directions_walk),
-                  title: const Text('Daily step goal'),
-                  trailing: Text('$stepGoal'),
-                  onTap: () => _pickNumber(
-                    context,
-                    title: 'Daily step goal',
-                    initial: stepGoal,
-                    min: 1000,
-                    max: 50000,
-                    onSave: ref.read(stepGoalProvider.notifier).set,
-                  ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.bedtime_outlined),
-                  title: const Text('Sleep goal'),
-                  trailing: Text('${(sleepGoal / 60).toStringAsFixed(1)} h'),
-                  onTap: () => _pickNumber(
-                    context,
-                    title: 'Sleep goal (hours)',
-                    initial: (sleepGoal / 60).round(),
-                    min: 4,
-                    max: 12,
-                    onSave: (h) => ref.read(sleepGoalProvider.notifier).set(h * 60),
-                  ),
+                  leading: const Icon(Icons.monitor_heart_outlined),
+                  title: Text(context.tr('Heart rate')),
+                  subtitle: const Text('Measure with your phone camera'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const HeartRateScreen())),
                 ),
               ],
             ),
           ),
-          const SectionTitle('About'),
+          SectionTitle(context.tr('About')),
           Card(
-            child: Column(
-              children: [
-                const ListTile(
-                  leading: Icon(Icons.info_outline),
-                  title: Text('My Health 360'),
-                  subtitle: Text(
-                    'Version 1.0.0. Targets and estimates are for general wellness and are not medical advice.',
-                  ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                  title: const Text('Reset all data', style: TextStyle(color: Colors.redAccent)),
-                  onTap: () => _confirmReset(context, ref),
-                ),
-              ],
+            child: ListTile(
+              leading: Icon(Icons.info_outline),
+              title: Text(context.tr('My Health 360')),
+              subtitle: Text(
+                'Version 1.0.0. Targets and estimates are for general wellness and are not medical advice.',
+              ),
             ),
           ),
         ],
       ),
     );
-  }
-
-  Future<void> _pickNumber(
-    BuildContext context, {
-    required String title,
-    required int initial,
-    required int min,
-    required int max,
-    required Future<void> Function(int) onSave,
-  }) async {
-    final c = TextEditingController(text: '$initial');
-    final v = await showDialog<int>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: c,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          decoration: InputDecoration(helperText: 'Between $min and $max'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () {
-              final n = parseNum(c.text)?.round();
-              if (n != null && n >= min && n <= max) Navigator.pop(ctx, n);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    c.dispose();
-    if (v != null) await onSave(v);
-  }
-
-  Future<void> _confirmReset(BuildContext context, WidgetRef ref) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Reset all data?'),
-        content: const Text('This permanently deletes your profile and every log on this device.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-    await ref.read(sharedPrefsProvider).clear();
-    if (context.mounted) AppRoot.restart(context);
   }
 }

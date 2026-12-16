@@ -4,21 +4,27 @@ import 'package:intl/intl.dart';
 
 import '../../core/storage/storage.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/units/units.dart';
 import '../../core/widgets/widgets.dart';
 import '../activity/activity_state.dart';
 import '../activity/ui/activity_screen.dart';
 import '../body/body_state.dart';
 import '../body/ui/weight_screen.dart';
+import '../dashboard_reports/achievements.dart';
+import '../dashboard_reports/insights.dart';
+import '../dashboard_reports/report_data.dart';
+import '../dashboard_reports/ui/progress_screen.dart' show InsightCard;
 import '../nutrition/nutrition_state.dart';
 import '../nutrition/ui/water_screen.dart';
 import '../onboarding_profile/profile_state.dart';
 import '../sleep/sleep_state.dart';
 import '../sleep/ui/sleep_screen.dart';
 
-/// Simple daily overview. The full dashboard and reports come in Phase 3.
+/// Daily overview: calories, macros, quick stats, streak and today's top tip.
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key, required this.onOpenDiary});
+  const HomeScreen({super.key, required this.onOpenDiary, this.onOpenProgress});
   final VoidCallback onOpenDiary;
+  final VoidCallback? onOpenProgress;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,6 +38,11 @@ class HomeScreen extends ConsumerWidget {
     final burned = ref.watch(workoutKcalTodayProvider);
     final lastSleep = ref.watch(lastSleepProvider);
     final weights = ref.watch(weightProvider);
+    final units = ref.watch(unitsProvider);
+    final goals = ref.watch(dailyGoalsProvider);
+    final week = ref.watch(dayStatsProvider(7));
+    final streak = computeStreaks(ref.watch(dayStatsProvider(60)), goals).logging;
+    final topInsights = buildInsights(week, goals, max: 1);
     final text = Theme.of(context).textTheme;
 
     final goal = (targets?.calories ?? 2000);
@@ -64,7 +75,19 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 18),
+            if (streak > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ActionChip(
+                    avatar: const Icon(Icons.local_fire_department, color: Colors.orange, size: 18),
+                    label: Text('$streak day logging streak'),
+                    onPressed: onOpenProgress,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 14),
             Card(
               child: InkWell(
                 borderRadius: BorderRadius.circular(20),
@@ -134,6 +157,10 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
             ),
+            if (topInsights.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              GestureDetector(onTap: onOpenProgress, child: InsightCard(insight: topInsights.first)),
+            ],
             const SizedBox(height: 14),
             GridView.count(
               crossAxisCount: 2,
@@ -170,7 +197,7 @@ class HomeScreen extends ConsumerWidget {
                   icon: Icons.monitor_weight_outlined,
                   color: AppColors.carbs,
                   label: 'Weight',
-                  value: '${(weights.isNotEmpty ? weights.last.kg : profile?.weightKg ?? 0).toStringAsFixed(1)} kg',
+                  value: units.formatWeight(weights.isNotEmpty ? weights.last.kg : profile?.weightKg ?? 0),
                   sub: profile == null ? null : 'BMI ${targets?.bmi.toStringAsFixed(1)}',
                   onTap: () => open(const WeightScreen()),
                 ),

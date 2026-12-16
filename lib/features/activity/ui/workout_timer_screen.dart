@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import 'activity_screen.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// Stopwatch for the whole workout plus a rest-timer countdown between sets.
 class WorkoutTimerScreen extends ConsumerStatefulWidget {
@@ -22,7 +23,7 @@ class _WorkoutTimerScreenState extends ConsumerState<WorkoutTimerScreen> {
   Timer? _restTimer;
 
   void _startTicker() {
-    _ticker ??= Timer.periodic(const Duration(milliseconds: 250), (_) {
+    _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
   }
@@ -30,6 +31,8 @@ class _WorkoutTimerScreenState extends ConsumerState<WorkoutTimerScreen> {
   void _toggle() {
     if (_watch.isRunning) {
       _watch.stop();
+      _ticker?.cancel();
+      _ticker = null;
     } else {
       _watch.start();
       _startTicker();
@@ -41,6 +44,8 @@ class _WorkoutTimerScreenState extends ConsumerState<WorkoutTimerScreen> {
     _watch
       ..stop()
       ..reset();
+    _ticker?.cancel();
+    _ticker = null;
     setState(() {});
   }
 
@@ -79,7 +84,7 @@ class _WorkoutTimerScreenState extends ConsumerState<WorkoutTimerScreen> {
     final text = Theme.of(context).textTheme;
     final elapsed = _watch.elapsed;
     return Scaffold(
-      appBar: AppBar(title: const Text('Workout timer')),
+      appBar: AppBar(title: Text(context.tr('Workout timer'))),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [

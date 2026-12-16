@@ -5,9 +5,11 @@ import 'package:intl/intl.dart';
 
 import '../../../core/storage/storage.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/units/units.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../onboarding_profile/profile_state.dart';
 import '../body_state.dart';
+import '../../../core/i18n/i18n.dart';
 
 class WeightScreen extends ConsumerWidget {
   const WeightScreen({super.key});
@@ -16,6 +18,7 @@ class WeightScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final entries = ref.watch(weightProvider);
     final profile = ref.watch(profileProvider);
+    final units = ref.watch(unitsProvider);
     final text = Theme.of(context).textTheme;
     final current = entries.isNotEmpty ? entries.last.kg : profile?.weightKg;
     final start = entries.isNotEmpty ? entries.first.kg : profile?.weightKg;
@@ -28,11 +31,11 @@ class WeightScreen extends ConsumerWidget {
     final recent = entries.length > 30 ? entries.sublist(entries.length - 30) : entries;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Weight & body')),
+      appBar: AppBar(title: Text(context.tr('Weight & body'))),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _addDialog(context, ref, current),
+        onPressed: () => _addDialog(context, ref, current, units),
         icon: const Icon(Icons.add),
-        label: const Text('Log weight'),
+        label: Text(context.tr('Log weight')),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
@@ -45,9 +48,9 @@ class WeightScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _stat(text, 'Current', current == null ? '-' : '${current.toStringAsFixed(1)} kg'),
-                      _stat(text, 'Start', start == null ? '-' : '${start.toStringAsFixed(1)} kg'),
-                      _stat(text, 'Goal', goal == null ? '-' : '${goal.toStringAsFixed(1)} kg'),
+                      _stat(text, 'Current', current == null ? '-' : units.formatWeight(current)),
+                      _stat(text, 'Start', start == null ? '-' : units.formatWeight(start)),
+                      _stat(text, 'Goal', goal == null ? '-' : units.formatWeight(goal)),
                     ],
                   ),
                   if (progress != null) ...[
@@ -69,35 +72,35 @@ class WeightScreen extends ConsumerWidget {
               ),
             ),
           ),
-          const SectionTitle('Trend'),
+          SectionTitle(context.tr('Trend')),
           Card(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 20, 20, 12),
               child: SizedBox(
                 height: 220,
                 child: recent.length < 2
-                    ? const Center(child: Text('Log at least two weights to see a trend'))
-                    : _chart(recent),
+                    ? Center(child: Text(context.tr('Log at least two weights to see a trend')))
+                    : _chart(recent, units),
               ),
             ),
           ),
-          const SectionTitle('History'),
+          SectionTitle(context.tr('History')),
           if (entries.isEmpty)
-            const Card(
-                child: Padding(padding: EdgeInsets.all(16), child: Text('No weight logged yet')))
+            Card(
+                child: Padding(padding: EdgeInsets.all(16), child: Text(context.tr('No weight logged yet'))))
           else
             Card(
               child: Column(
                 children: [
                   for (final e in entries.reversed.take(30))
                     ListTile(
-                      title: Text('${e.kg.toStringAsFixed(1)} kg',
+                      title: Text(units.formatWeight(e.kg),
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text([
                         DateFormat('d MMM yyyy').format(DateTime.parse(e.date)),
-                        if (e.waist != null) 'Waist ${e.waist!.toStringAsFixed(0)} cm',
-                        if (e.chest != null) 'Chest ${e.chest!.toStringAsFixed(0)} cm',
-                        if (e.hip != null) 'Hip ${e.hip!.toStringAsFixed(0)} cm',
+                        if (e.waist != null) 'Waist ${units.formatLength(e.waist!)}',
+                        if (e.chest != null) 'Chest ${units.formatLength(e.chest!)}',
+                        if (e.hip != null) 'Hip ${units.formatLength(e.hip!)}',
                       ].join('  -  ')),
                       trailing: IconButton(
                         icon: const Icon(Icons.delete_outline),
@@ -117,11 +120,11 @@ class WeightScreen extends ConsumerWidget {
         Text(l, style: t.bodySmall),
       ]);
 
-  Widget _chart(List<WeightEntry> data) {
+  Widget _chart(List<WeightEntry> data, Units units) {
     final spots = [
-      for (var i = 0; i < data.length; i++) FlSpot(i.toDouble(), data[i].kg),
+      for (var i = 0; i < data.length; i++) FlSpot(i.toDouble(), units.weightValue(data[i].kg)),
     ];
-    final ys = data.map((e) => e.kg);
+    final ys = spots.map((s) => s.y);
     final minY = ys.reduce((a, b) => a < b ? a : b) - 1;
     final maxY = ys.reduce((a, b) => a > b ? a : b) + 1;
     return LineChart(
@@ -174,8 +177,11 @@ class WeightScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _addDialog(BuildContext context, WidgetRef ref, double? current) async {
-    final kg = TextEditingController(text: current?.toStringAsFixed(1) ?? '');
+  double? _cm(Units u, double? typed) => typed == null ? null : u.lengthToCm(typed);
+
+  Future<void> _addDialog(BuildContext context, WidgetRef ref, double? current, Units units) async {
+    final kg = TextEditingController(
+        text: current == null ? '' : units.weightValue(current).toStringAsFixed(1));
     final waist = TextEditingController();
     final chest = TextEditingController();
     final hip = TextEditingController();
@@ -197,7 +203,7 @@ class WeightScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          title: const Text('Log weight'),
+          title: Text(context.tr('Log weight')),
           content: SingleChildScrollView(
             child: Form(
               key: form,
@@ -218,32 +224,32 @@ class WeightScreen extends ConsumerWidget {
                     label: Text(friendlyDay(day)),
                   ),
                   const SizedBox(height: 12),
-                  field(kg, 'Weight (kg)', required: true),
+                  field(kg, 'Weight (${units.weightLabel})', required: true),
                   const SizedBox(height: 10),
-                  field(waist, 'Waist (cm, optional)'),
+                  field(waist, 'Waist (${units.lengthLabel}, optional)'),
                   const SizedBox(height: 10),
-                  field(chest, 'Chest (cm, optional)'),
+                  field(chest, 'Chest (${units.lengthLabel}, optional)'),
                   const SizedBox(height: 10),
-                  field(hip, 'Hip (cm, optional)'),
+                  field(hip, 'Hip (${units.lengthLabel}, optional)'),
                 ],
               ),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.tr('Cancel'))),
             TextButton(
               onPressed: () async {
                 if (!form.currentState!.validate()) return;
                 await ref.read(weightProvider.notifier).add(
                       day,
-                      parseNum(kg.text)!,
-                      waist: parseNum(waist.text),
-                      chest: parseNum(chest.text),
-                      hip: parseNum(hip.text),
+                      units.weightToKg(parseNum(kg.text)!),
+                      waist: _cm(units, parseNum(waist.text)),
+                      chest: _cm(units, parseNum(chest.text)),
+                      hip: _cm(units, parseNum(hip.text)),
                     );
                 if (ctx.mounted) Navigator.pop(ctx);
               },
-              child: const Text('Save'),
+              child: Text(context.tr('Save')),
             ),
           ],
         ),

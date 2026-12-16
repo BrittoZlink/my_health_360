@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/storage.dart';
 import 'data/indian_foods.dart';
+import 'recipes_state.dart';
 
 enum MealType {
   breakfast('Breakfast'),
@@ -259,9 +260,13 @@ class FavoritesNotifier extends Notifier<Set<String>> {
 final favoritesProvider =
     NotifierProvider<FavoritesNotifier, Set<String>>(FavoritesNotifier.new);
 
-/// All foods the user can pick from (built-in + custom).
+/// All foods the user can pick from: custom foods, recipes and the built-in list.
 final allFoodsProvider = Provider<List<FoodItem>>(
-  (ref) => [...ref.watch(customFoodsProvider), ...kIndianFoods],
+  (ref) => [
+    ...ref.watch(customFoodsProvider),
+    ...ref.watch(recipeFoodsProvider),
+    ...kIndianFoods,
+  ],
 );
 
 /// Most recently logged distinct foods (newest first), resolved to food items.

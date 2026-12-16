@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../onboarding_profile/profile_state.dart';
 import '../sleep_state.dart';
+import '../../../core/i18n/i18n.dart';
 
 String formatMinutes(int m) => '${m ~/ 60}h ${(m % 60).toString().padLeft(2, '0')}m';
 
@@ -27,11 +28,11 @@ class SleepScreen extends ConsumerWidget {
     final avg = logged.isEmpty ? 0 : logged.reduce((a, b) => a + b) ~/ logged.length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Sleep')),
+      appBar: AppBar(title: Text(context.tr('Sleep'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _addDialog(context, ref),
         icon: const Icon(Icons.add),
-        label: const Text('Log sleep'),
+        label: Text(context.tr('Log sleep')),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
@@ -75,7 +76,7 @@ class SleepScreen extends ConsumerWidget {
               ),
             ),
           ),
-          SectionTitle('This week',
+          SectionTitle(context.tr('This week'),
               trailing: Text(avg == 0 ? '' : 'Avg ${formatMinutes(avg)}', style: text.bodySmall)),
           Card(
             child: Padding(
@@ -133,9 +134,9 @@ class SleepScreen extends ConsumerWidget {
               ),
             ),
           ),
-          const SectionTitle('History'),
+          SectionTitle(context.tr('History')),
           if (entries.isEmpty)
-            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No sleep logged yet')))
+            Card(child: Padding(padding: EdgeInsets.all(16), child: Text(context.tr('No sleep logged yet'))))
           else
             Card(
               child: Column(
@@ -170,7 +171,7 @@ class SleepScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          title: const Text('Log sleep'),
+          title: Text(context.tr('Log sleep')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -192,7 +193,7 @@ class SleepScreen extends ConsumerWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.bedtime_outlined),
-                title: const Text('Bedtime'),
+                title: Text(context.tr('Bedtime')),
                 trailing: Text(bed.format(ctx)),
                 onTap: () async {
                   final t = await showTimePicker(context: ctx, initialTime: bed);
@@ -202,7 +203,7 @@ class SleepScreen extends ConsumerWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.wb_sunny_outlined),
-                title: const Text('Wake up'),
+                title: Text(context.tr('Wake up')),
                 trailing: Text(wake.format(ctx)),
                 onTap: () async {
                   final t = await showTimePicker(context: ctx, initialTime: wake);
@@ -221,11 +222,11 @@ class SleepScreen extends ConsumerWidget {
                     ),
                 ],
               ),
-              const Text('Sleep quality', style: TextStyle(fontSize: 12)),
+              Text(context.tr('Sleep quality'), style: TextStyle(fontSize: 12)),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.tr('Cancel'))),
             TextButton(
               onPressed: () async {
                 await ref.read(sleepProvider.notifier).add(
@@ -238,7 +239,7 @@ class SleepScreen extends ConsumerWidget {
                     );
                 if (ctx.mounted) Navigator.pop(ctx);
               },
-              child: const Text('Save'),
+              child: Text(context.tr('Save')),
             ),
           ],
         ),

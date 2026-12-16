@@ -1,43 +1,60 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pedometer/pedometer.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/storage/storage.dart';
+import 'steps/step_service.dart';
+import 'workout_catalog.dart';
+import 'steps/step_store.dart';
 
 // ---- Workout types -------------------------------------------------------
 
-class WorkoutType {
-  const WorkoutType(this.id, this.name, this.met);
-  final String id;
-  final String name;
-  final double met;
+export 'workout_catalog.dart' show WorkoutType, kWorkoutTypes, kCustomGroup, workoutGroups;
+
+/// Built-in activity by id ("Other" when unknown, e.g. a deleted custom one).
+WorkoutType workoutTypeById(String id) =>
+    builtInWorkoutType(id) ?? kWorkoutTypes.last;
+
+/// Activities the user added themselves (name + MET), kept in preferences.
+class CustomActivitiesNotifier extends Notifier<List<WorkoutType>> {
+  late final JsonListStore _store;
+
+  @override
+  List<WorkoutType> build() {
+    _store = JsonListStore(ref.read(sharedPrefsProvider), 'custom_activities_v1');
+    return _store.read().map(WorkoutType.fromJson).toList();
+  }
+
+  Future<WorkoutType> add({required String name, required double met}) async {
+    final t = WorkoutType('custom_${DateTime.now().microsecondsSinceEpoch}', name.trim(),
+        met.clamp(1.0, 20.0).toDouble(), kCustomGroup);
+    state = [...state, t];
+    await _store.write(state.map((e) => e.toJson()).toList());
+    return t;
+  }
+
+  Future<void> remove(String id) async {
+    state = state.where((e) => e.id != id).toList();
+    await _store.write(state.map((e) => e.toJson()).toList());
+  }
 }
 
-const kWorkoutTypes = <WorkoutType>[
-  WorkoutType('walk', 'Walking', 3.5),
-  WorkoutType('brisk_walk', 'Brisk walking', 4.3),
-  WorkoutType('run', 'Running', 9.8),
-  WorkoutType('cycle', 'Cycling', 7.5),
-  WorkoutType('yoga', 'Yoga', 2.5),
-  WorkoutType('surya', 'Surya namaskar', 3.3),
-  WorkoutType('strength', 'Gym / strength training', 5.0),
-  WorkoutType('hiit', 'HIIT', 8.0),
-  WorkoutType('swim', 'Swimming', 6.0),
-  WorkoutType('dance', 'Zumba / dance', 5.5),
-  WorkoutType('badminton', 'Badminton', 5.5),
-  WorkoutType('cricket', 'Cricket', 4.8),
-  WorkoutType('football', 'Football', 7.0),
-  WorkoutType('skipping', 'Skipping rope', 11.0),
-  WorkoutType('stairs', 'Climbing stairs', 8.0),
-  WorkoutType('other', 'Other', 4.0),
-];
+final customActivitiesProvider =
+    NotifierProvider<CustomActivitiesNotifier, List<WorkoutType>>(CustomActivitiesNotifier.new);
 
-WorkoutType workoutTypeById(String id) =>
-    kWorkoutTypes.firstWhere((t) => t.id == id, orElse: () => kWorkoutTypes.last);
+/// Custom activities first, then the built-in catalogue.
+final allWorkoutTypesProvider = Provider<List<WorkoutType>>(
+  (ref) => [...ref.watch(customActivitiesProvider), ...kWorkoutTypes],
+);
+
+/// Looks an activity up in [all] (custom or built-in).
+WorkoutType workoutTypeIn(List<WorkoutType> all, String id) =>
+    all.firstWhere((t) => t.id == id, orElse: () => workoutTypeById(id));
 
 class WorkoutEntry {
   const WorkoutEntry({
@@ -123,44 +140,82 @@ final workoutKcalTodayProvider = Provider<int>((ref) {
 
 // ---- Steps ---------------------------------------------------------------
 
-enum StepStatus { starting, active, permissionDenied, unavailable }
+enum StepStatus { starting, active, paused, permissionDenied, unavailable }
 
 class StepsState {
-  const StepsState({this.today = 0, this.status = StepStatus.starting});
+  const StepsState({
+    this.today = 0,
+    this.status = StepStatus.starting,
+    this.enabled = true,
+    this.startOnBoot = true,
+    this.background = false,
+  });
   final int today;
   final StepStatus status;
 
-  StepsState copyWith({int? today, StepStatus? status}) =>
-      StepsState(today: today ?? this.today, status: status ?? this.status);
+  /// The user's "count steps" switch.
+  final bool enabled;
+
+  /// Restart the background counter when the phone restarts (Android).
+  final bool startOnBoot;
+
+  /// True while the Android background service is doing the counting.
+  final bool background;
+
+  StepsState copyWith({
+    int? today,
+    StepStatus? status,
+    bool? enabled,
+    bool? startOnBoot,
+    bool? background,
+  }) =>
+      StepsState(
+        today: today ?? this.today,
+        status: status ?? this.status,
+        enabled: enabled ?? this.enabled,
+        startOnBoot: startOnBoot ?? this.startOnBoot,
+        background: background ?? this.background,
+      );
 }
 
-/// Reads the phone's cumulative step counter and turns it into per-day steps.
-/// The Android sensor returns steps since the last reboot, so the first reading
-/// of each day is stored as a baseline.
+class _ResumeObserver with WidgetsBindingObserver {
+  _ResumeObserver(this.onResume);
+  final VoidCallback onResume;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) onResume();
+  }
+}
+
+/// Counts steps all day. On Android a background (foreground-service) counter
+/// keeps running with the app closed; on other platforms, or if that service
+/// cannot start, the app counts while it is open and catches up on the next
+/// sensor reading. See [StepStore] for how the counter becomes daily steps.
 class StepsNotifier extends Notifier<StepsState> {
-  static const _baseKey = 'steps_baseline_v1'; // {"date": "...", "base": n}
-  static const _histKey = 'steps_history_v1'; // {"yyyy-MM-dd": steps}
+  late final StepStore _store;
   StreamSubscription<StepCount>? _sub;
+  late final _ResumeObserver _observer;
+  bool _starting = false;
 
   @override
   StepsState build() {
-    ref.onDispose(() => _sub?.cancel());
-    final hist = history();
-    final saved = hist[dayKey(DateTime.now())] ?? 0;
+    _store = StepStore(ref.read(sharedPrefsProvider));
+    _observer = _ResumeObserver(refresh);
+    WidgetsBinding.instance.addObserver(_observer);
+    ref.onDispose(() {
+      WidgetsBinding.instance.removeObserver(_observer);
+      _sub?.cancel();
+      if (StepService.supported) FlutterForegroundTask.removeTaskDataCallback(_onTaskData);
+    });
     Future.microtask(_start);
-    return StepsState(today: saved);
+    return StepsState(
+      today: _store.stepsFor(DateTime.now()),
+      enabled: _store.enabled,
+      startOnBoot: _store.startOnBoot,
+    );
   }
 
-  Map<String, int> history() {
-    final raw = ref.read(sharedPrefsProvider).getString(_histKey);
-    if (raw == null) return {};
-    try {
-      return (jsonDecode(raw) as Map<String, dynamic>)
-          .map((k, v) => MapEntry(k, (v as num).toInt()));
-    } catch (_) {
-      return {};
-    }
-  }
+  Map<String, int> history() => _store.history();
 
   bool get _supported =>
       !kIsWeb &&
@@ -168,52 +223,102 @@ class StepsNotifier extends Notifier<StepsState> {
           defaultTargetPlatform == TargetPlatform.iOS);
 
   Future<void> _start() async {
-    if (!_supported) {
-      state = state.copyWith(status: StepStatus.unavailable);
-      return;
-    }
+    if (_starting) return;
+    _starting = true;
     try {
+      if (!_supported) {
+        state = state.copyWith(status: StepStatus.unavailable);
+        return;
+      }
+      if (!_store.enabled) {
+        await _sub?.cancel();
+        _sub = null;
+        await StepService.stop();
+        state = state.copyWith(status: StepStatus.paused, background: false);
+        return;
+      }
       final perm = await Permission.activityRecognition.request();
       if (!perm.isGranted) {
         state = state.copyWith(status: StepStatus.permissionDenied);
         return;
       }
-      await _sub?.cancel();
-      _sub = Pedometer.stepCountStream.listen(
-        _onCount,
-        onError: (_) => state = state.copyWith(status: StepStatus.unavailable),
-      );
+      if (StepService.supported) {
+        // Android 13+ needs this to show the "steps today" notification.
+        final np = await FlutterForegroundTask.checkNotificationPermission();
+        if (np != NotificationPermission.granted) {
+          await FlutterForegroundTask.requestNotificationPermission();
+        }
+        FlutterForegroundTask.addTaskDataCallback(_onTaskData);
+        final ok = await StepService.start(
+            autoRunOnBoot: _store.startOnBoot, stepsToday: state.today);
+        if (ok) {
+          await _sub?.cancel();
+          _sub = null;
+          await _store.reload();
+          state = state.copyWith(
+              today: _store.stepsFor(DateTime.now()),
+              status: StepStatus.active,
+              background: true);
+          return;
+        }
+      }
+      _listenInApp();
     } catch (_) {
       state = state.copyWith(status: StepStatus.unavailable);
+    } finally {
+      _starting = false;
+    }
+  }
+
+  void _listenInApp() {
+    _sub?.cancel();
+    state = state.copyWith(background: false);
+    _sub = Pedometer.stepCountStream.listen(
+      (e) async {
+        final steps = await _store.onSensor(e.steps, DateTime.now());
+        state = state.copyWith(today: steps, status: StepStatus.active);
+      },
+      onError: (_) => state = state.copyWith(status: StepStatus.unavailable),
+    );
+  }
+
+  /// Called by the background service whenever the step total changes.
+  void _onTaskData(Object data) async {
+    if (data is! Map || data['steps'] is! num) return;
+    await _store.reload();
+    state = state.copyWith(
+      today: _store.stepsFor(DateTime.now()),
+      status: StepStatus.active,
+      background: true,
+    );
+  }
+
+  /// Re-reads today's total; restarts counting if the system stopped it.
+  Future<void> refresh() async {
+    await _store.reload();
+    state = state.copyWith(today: _store.stepsFor(DateTime.now()));
+    if (_store.enabled && StepService.supported && !await StepService.isRunning) {
+      await _start();
     }
   }
 
   /// Ask for permission again (used by the retry button).
   Future<void> retry() => _start();
 
-  void _onCount(StepCount event) {
-    final prefs = ref.read(sharedPrefsProvider);
-    final today = dayKey(DateTime.now());
-    var baseDate = today;
-    var base = event.steps;
-    final raw = prefs.getString(_baseKey);
-    if (raw != null) {
-      try {
-        final m = jsonDecode(raw) as Map<String, dynamic>;
-        if (m['date'] == today) {
-          baseDate = today;
-          base = (m['base'] as num).toInt();
-        }
-      } catch (_) {}
-    }
-    // Reboot resets the sensor counter: start a fresh baseline.
-    if (event.steps < base) base = 0;
-    prefs.setString(_baseKey, jsonEncode({'date': baseDate, 'base': base}));
+  /// Start or stop counting steps. Steps walked while off are not counted.
+  Future<void> setEnabled(bool value) async {
+    await _store.setEnabled(value);
+    state = state.copyWith(
+        enabled: value, status: value ? StepStatus.starting : StepStatus.paused);
+    await _start();
+  }
 
-    final steps = event.steps - base;
-    final hist = history()..[today] = steps;
-    prefs.setString(_histKey, jsonEncode(hist));
-    state = StepsState(today: steps, status: StepStatus.active);
+  Future<void> setStartOnBoot(bool value) async {
+    await _store.setStartOnBoot(value);
+    state = state.copyWith(startOnBoot: value);
+    if (_store.enabled && StepService.supported && await StepService.isRunning) {
+      await StepService.start(autoRunOnBoot: value, stepsToday: state.today);
+    }
   }
 }
 

@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../onboarding_profile/profile_state.dart';
 import '../nutrition_state.dart';
+import '../../../core/i18n/i18n.dart';
 
 class WaterScreen extends ConsumerWidget {
   const WaterScreen({super.key});
@@ -23,7 +24,7 @@ class WaterScreen extends ConsumerWidget {
     final days = [for (var i = 6; i >= 0; i--) dateOnly(DateTime.now()).subtract(Duration(days: i))];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Water')),
+      appBar: AppBar(title: Text(context.tr('Water'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
@@ -72,13 +73,13 @@ class WaterScreen extends ConsumerWidget {
                   ),
                   TextButton(
                     onPressed: () => _custom(context, notifier),
-                    child: const Text('Add custom amount'),
+                    child: Text(context.tr('Add custom amount')),
                   ),
                 ],
               ),
             ),
           ),
-          const SectionTitle('Last 7 days'),
+          SectionTitle(context.tr('Last 7 days')),
           Card(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 20, 16, 12),
@@ -139,17 +140,17 @@ class WaterScreen extends ConsumerWidget {
     final ml = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Add water (ml)'),
+        title: Text(context.tr('Add water (ml)')),
         content: TextField(
             controller: c, keyboardType: TextInputType.number, autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.tr('Cancel'))),
           TextButton(
             onPressed: () {
               final v = parseNum(c.text)?.round();
               if (v != null && v > 0 && v <= 5000) Navigator.pop(ctx, v);
             },
-            child: const Text('Add'),
+            child: Text(context.tr('Add')),
           ),
         ],
       ),

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/health/health_calc.dart';
+import '../../../core/units/units.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../shell/home_shell.dart';
 import '../profile_state.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// Used for first-time setup (isOnboarding) and for editing the profile later.
 class ProfileFormScreen extends ConsumerStatefulWidget {
@@ -20,6 +22,9 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
   late final TextEditingController _name;
   late final TextEditingController _age;
   late final TextEditingController _height;
+  late final TextEditingController _feet;
+  late final TextEditingController _inches;
+  late final Units _units;
   late final TextEditingController _weight;
   late final TextEditingController _goalWeight;
   Gender _gender = Gender.male;
@@ -33,9 +38,15 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
     final p = ref.read(profileProvider);
     _name = TextEditingController(text: p?.name ?? '');
     _age = TextEditingController(text: p?.age.toString() ?? '');
+    _units = ref.read(unitsProvider);
     _height = TextEditingController(text: p?.heightCm.toStringAsFixed(0) ?? '');
-    _weight = TextEditingController(text: p?.weightKg.toStringAsFixed(1) ?? '');
-    _goalWeight = TextEditingController(text: p?.goalWeightKg.toStringAsFixed(1) ?? '');
+    final ftIn = p == null ? null : cmToFeetInches(p.heightCm);
+    _feet = TextEditingController(text: ftIn == null ? '' : '${ftIn.$1}');
+    _inches = TextEditingController(text: ftIn == null ? '' : '${ftIn.$2}');
+    _weight = TextEditingController(
+        text: p == null ? '' : _units.weightValue(p.weightKg).toStringAsFixed(1));
+    _goalWeight = TextEditingController(
+        text: p == null ? '' : _units.weightValue(p.goalWeightKg).toStringAsFixed(1));
     if (p != null) {
       _gender = p.gender;
       _activity = p.activity;
@@ -46,7 +57,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _age, _height, _weight, _goalWeight]) {
+    for (final c in [_name, _age, _height, _feet, _inches, _weight, _goalWeight]) {
       c.dispose();
     }
     super.dispose();
@@ -61,15 +72,18 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
-    final weight = parseNum(_weight.text)!;
+    final weight = _units.weightToKg(parseNum(_weight.text)!);
     final goalWeightText = _goalWeight.text.trim();
+    final heightCm = _units.height == HeightUnit.cm
+        ? parseNum(_height.text)!
+        : feetInchesToCm(parseNum(_feet.text)!, parseNum(_inches.text) ?? 0);
     final profile = UserProfile(
       name: _name.text.trim(),
       age: parseNum(_age.text)!.round(),
       gender: _gender,
-      heightCm: parseNum(_height.text)!,
+      heightCm: heightCm,
       weightKg: weight,
-      goalWeightKg: goalWeightText.isEmpty ? weight : parseNum(goalWeightText)!,
+      goalWeightKg: goalWeightText.isEmpty ? weight : _units.weightToKg(parseNum(goalWeightText)!),
       activity: _activity,
       goal: _goal,
       diet: _diet,
@@ -107,20 +121,20 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
             if (widget.isOnboarding)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text('We use this to calculate your daily targets.', style: t.bodyMedium),
+                child: Text(context.tr('We use this to calculate your daily targets.'), style: t.bodyMedium),
               ),
-            const SectionTitle('About you'),
+            SectionTitle(context.tr('About you')),
             TextFormField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Name'),
+              decoration: InputDecoration(labelText: context.tr('Name')),
               validator: (v) => (v ?? '').trim().isEmpty ? 'Enter your name' : null,
             ),
             const SizedBox(height: 14),
             TextFormField(
               controller: _age,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Age (years)'),
+              decoration: InputDecoration(labelText: context.tr('Age (years)')),
               validator: (v) => _range(v, 10, 100, 'Age'),
             ),
             const SizedBox(height: 14),
@@ -131,24 +145,46 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
               selected: {_gender},
               onSelectionChanged: (s) => setState(() => _gender = s.first),
             ),
-            const SectionTitle('Body'),
+            SectionTitle(context.tr('Body')),
             Row(
               children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _height,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Height (cm)'),
-                    validator: (v) => _range(v, 100, 230, 'Height'),
+                if (_units.height == HeightUnit.cm)
+                  Expanded(
+                    child: TextFormField(
+                      controller: _height,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(labelText: context.tr('Height (cm)')),
+                      validator: (v) => _range(v, 100, 230, 'Height'),
+                    ),
+                  )
+                else ...[
+                  Expanded(
+                    child: TextFormField(
+                      controller: _feet,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(labelText: context.tr('Height (ft)')),
+                      validator: (v) => _range(v, 3, 7, 'Feet'),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _inches,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(labelText: context.tr('in')),
+                      validator: (v) =>
+                          (v ?? '').trim().isEmpty ? null : _range(v, 0, 11.9, 'Inches'),
+                    ),
+                  ),
+                ],
                 const SizedBox(width: 12),
                 Expanded(
                   child: TextFormField(
                     controller: _weight,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Weight (kg)'),
-                    validator: (v) => _range(v, 25, 250, 'Weight'),
+                    decoration: InputDecoration(labelText: 'Weight (${_units.weightLabel})'),
+                    validator: (v) => _range(
+                        v, _units.weightValue(25).ceilToDouble(), _units.weightValue(250).floorToDouble(), 'Weight'),
                   ),
                 ),
               ],
@@ -157,11 +193,13 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
             TextFormField(
               controller: _goalWeight,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Goal weight (kg, optional)'),
-              validator: (v) =>
-                  (v ?? '').trim().isEmpty ? null : _range(v, 25, 250, 'Goal weight'),
+              decoration: InputDecoration(labelText: 'Goal weight (${_units.weightLabel}, optional)'),
+              validator: (v) => (v ?? '').trim().isEmpty
+                  ? null
+                  : _range(v, _units.weightValue(25).ceilToDouble(),
+                      _units.weightValue(250).floorToDouble(), 'Goal weight'),
             ),
-            const SectionTitle('Your goal'),
+            SectionTitle(context.tr('Your goal')),
             SegmentedButton<Goal>(
               segments: [
                 for (final g in Goal.values) ButtonSegment(value: g, label: Text(g.label)),
@@ -169,7 +207,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
               selected: {_goal},
               onSelectionChanged: (s) => setState(() => _goal = s.first),
             ),
-            const SectionTitle('Activity level'),
+            SectionTitle(context.tr('Activity level')),
             DropdownButtonFormField<ActivityLevel>(
               initialValue: _activity,
               isExpanded: true,
@@ -183,7 +221,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
               ],
               onChanged: (v) => setState(() => _activity = v ?? _activity),
             ),
-            const SectionTitle('Diet preference'),
+            SectionTitle(context.tr('Diet preference')),
             Wrap(
               spacing: 8,
               children: [
@@ -243,7 +281,7 @@ class _TargetsDialog extends StatelessWidget {
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Start'),
+          child: Text(context.tr('Start')),
         ),
       ],
     );
