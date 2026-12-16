@@ -1,11 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/i18n/i18n.dart';
 import '../activity/ui/activity_screen.dart';
+import '../activity/ui/tracker_screen.dart';
 import '../body/ui/weight_screen.dart';
 import '../nutrition/ui/water_screen.dart';
 import '../sleep/ui/sleep_screen.dart';
 import '../tools/compass_screen.dart';
+import '../vitals/ui/heart_rate_screen.dart';
 
 class TrackScreen extends StatelessWidget {
   const TrackScreen({super.key});
@@ -23,11 +26,15 @@ class TrackScreen extends StatelessWidget {
       _Item('Workouts', 'Log and time workouts', Icons.fitness_center, AppColors.protein,
           () => open(const ActivityScreen(initialTab: 1))),
       _Item('Sleep', 'Bedtime and quality', Icons.bedtime, AppColors.sleep, () => open(const SleepScreen())),
+      _Item('Run, cycle & ride', 'GPS tracking with map', Icons.directions_run, AppColors.emerald,
+          () => open(const ActivityTrackerScreen())),
+      _Item('Heart rate', 'Measure with the camera', Icons.monitor_heart, Colors.redAccent,
+          () => open(const HeartRateScreen())),
       _Item('Compass', '8-direction compass', Icons.explore, AppColors.cyan, () => open(const CompassScreen())),
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Track')),
+      appBar: AppBar(title: Text(context.tr('Track'))),
       body: GridView.count(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         crossAxisCount: 2,
@@ -57,7 +64,7 @@ class TrackScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(i.title,
+                          Text(context.tr(i.title),
                               style: Theme.of(context)
                                   .textTheme
                                   .titleMedium

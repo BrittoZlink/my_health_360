@@ -68,6 +68,22 @@
 			<string>UIInterfaceOrientationLandscapeLeft</string>
 			<string>UIInterfaceOrientationLandscapeRight</string>
 		</array>
+		<key>NSLocationWhenInUseUsageDescription</key>
+		<string>My Health 360 uses your location to track runs, rides and trips and draw your route.</string>
+		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+		<string>My Health 360 keeps tracking your run or ride while the screen is off.</string>
+		<key>NSCameraUsageDescription</key>
+		<string>My Health 360 uses the camera and flash to estimate your heart rate from your fingertip.</string>
+		<key>NSMotionUsageDescription</key>
+		<string>My Health 360 counts your steps using the motion sensors.</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>My Health 360 listens when you log a meal by voice.</string>
+		<key>NSSpeechRecognitionUsageDescription</key>
+		<string>My Health 360 turns your spoken meal into a food log.</string>
+		<key>UIBackgroundModes</key>
+		<array>
+			<string>location</string>
+		</array>
 		<key>UIStatusBarHidden</key>
 		<false/>
 	</dict>

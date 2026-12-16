@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import 'profile_form_screen.dart';
+import '../../../core/i18n/i18n.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -63,7 +64,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(onPressed: _finish, child: const Text('Skip')),
+                child: TextButton(onPressed: _finish, child: Text(context.tr('Skip'))),
               ),
               const AppLogo(size: 72),
               Expanded(

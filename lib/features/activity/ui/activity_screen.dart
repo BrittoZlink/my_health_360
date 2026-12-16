@@ -1,5 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -9,7 +9,10 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../onboarding_profile/profile_state.dart';
 import '../activity_state.dart';
+import '../steps/step_service.dart';
+import 'activity_picker.dart';
 import 'workout_timer_screen.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// Hosts the Steps and Workouts tabs. [initialTab] 0 = steps, 1 = workouts.
 class ActivityScreen extends StatelessWidget {
@@ -22,8 +25,8 @@ class ActivityScreen extends StatelessWidget {
         initialIndex: initialTab,
         child: Scaffold(
           appBar: AppBar(
-            title: const Text('Activity'),
-            bottom: const TabBar(tabs: [Tab(text: 'Steps'), Tab(text: 'Workouts')]),
+            title: Text(context.tr('Activity')),
+            bottom: TabBar(tabs: [Tab(text: context.tr('Steps')), Tab(text: context.tr('Workouts'))]),
           ),
           body: const TabBarView(children: [_StepsTab(), _WorkoutsTab()]),
         ),
@@ -53,10 +56,11 @@ class _StepsTab extends ConsumerWidget {
           _notice(context, 'Allow "Physical activity" permission to count steps.',
               action: TextButton(
                   onPressed: () => ref.read(stepsProvider.notifier).retry(),
-                  child: const Text('Allow'))),
+                  child: Text(context.tr('Allow')))),
         if (s.status == StepStatus.unavailable)
           _notice(context,
               'Step counting works on Android and iOS phones with a step sensor. It is not available on this device.'),
+        const _StepControls(),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -90,7 +94,7 @@ class _StepsTab extends ConsumerWidget {
             ),
           ),
         ),
-        const SectionTitle('Last 7 days'),
+        SectionTitle(context.tr('Last 7 days')),
         Card(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 20, 16, 12),
@@ -168,6 +172,74 @@ class _StepsTab extends ConsumerWidget {
       );
 }
 
+/// Start / stop switch for automatic step counting and its background options.
+class _StepControls extends ConsumerWidget {
+  const _StepControls();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stepsProvider);
+    final n = ref.read(stepsProvider.notifier);
+    final text = Theme.of(context).textTheme;
+    final android = StepService.supported;
+    final String sub;
+    if (!s.enabled) {
+      sub = 'Counting is stopped. Steps you walk now are not counted.';
+    } else if (s.background) {
+      sub = 'Counting all day, even when the app is closed.';
+    } else {
+      sub = android
+          ? 'Starting the background counter...'
+          : 'Counting while the app is open.';
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        child: Column(
+          children: [
+            SwitchListTile(
+              secondary: Icon(s.enabled ? Icons.play_circle_outline : Icons.pause_circle_outline,
+                  color: AppColors.steps),
+              title: Text(context.tr('Count steps automatically'),
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(sub, style: text.bodySmall),
+              value: s.enabled,
+              onChanged: (v) => n.setEnabled(v),
+            ),
+            if (android && s.enabled) ...[
+              const Divider(height: 1),
+              SwitchListTile(
+                secondary: const Icon(Icons.restart_alt, color: AppColors.cyan),
+                title: Text(context.tr('Start when the phone restarts')),
+                value: s.startOnBoot,
+                onChanged: (v) => n.setStartOnBoot(v),
+              ),
+              FutureBuilder<bool>(
+                future: StepService.ignoringBatteryOptimisation,
+                builder: (context, snap) => snap.data == false
+                    ? ListTile(
+                        leading: const Icon(Icons.battery_alert, color: Colors.amber),
+                        title: Text(context.tr('Allow background running')),
+                        subtitle: const Text(
+                            'Some phones stop counting to save battery. Allow it so steps keep counting.'),
+                        trailing: TextButton(
+                          onPressed: () async {
+                            await StepService.requestIgnoreBatteryOptimisation();
+                            if (context.mounted) (context as Element).markNeedsBuild();
+                          },
+                          child: Text(context.tr('Allow')),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _WorkoutsTab extends ConsumerWidget {
   const _WorkoutsTab();
 
@@ -180,13 +252,14 @@ class _WorkoutsTab extends ConsumerWidget {
     final kcalToday = today.fold<int>(0, (s, w) => s + w.kcal);
     final minToday = today.fold<int>(0, (s, w) => s + w.minutes);
     final text = Theme.of(context).textTheme;
+    final allTypes = ref.watch(allWorkoutTypesProvider);
 
     Widget tile(WorkoutEntry w) => ListTile(
           leading: const CircleAvatar(
             backgroundColor: Color(0x3300BEFF),
             child: Icon(Icons.fitness_center, color: AppColors.cyan),
           ),
-          title: Text(workoutTypeById(w.typeId).name),
+          title: Text(workoutTypeIn(allTypes, w.typeId).name),
           subtitle: Text(
               '${w.minutes} min  -  ${w.kcal} kcal${w.date == todayKey ? '' : '  -  ${DateFormat('d MMM').format(DateTime.parse(w.date))}'}'
               '${w.notes.isEmpty ? '' : '\n${w.notes}'}'),
@@ -211,26 +284,26 @@ class _WorkoutsTab extends ConsumerWidget {
                     Column(children: [
                       Text('$kcalToday',
                           style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                      Text('kcal burned today', style: text.bodySmall),
+                      Text(context.tr('kcal burned today'), style: text.bodySmall),
                     ]),
                     Column(children: [
                       Text('$minToday',
                           style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                      Text('minutes today', style: text.bodySmall),
+                      Text(context.tr('minutes today'), style: text.bodySmall),
                     ]),
                   ],
                 ),
               ),
             ),
-            const SectionTitle('Today'),
+            SectionTitle(context.tr('Today')),
             Card(
               child: today.isEmpty
-                  ? const Padding(
-                      padding: EdgeInsets.all(16), child: Text('No workouts logged today'))
+                  ? Padding(
+                      padding: EdgeInsets.all(16), child: Text(context.tr('No workouts logged today')))
                   : Column(children: [for (final w in today) tile(w)]),
             ),
             if (earlier.isNotEmpty) ...[
-              const SectionTitle('Earlier'),
+              SectionTitle(context.tr('Earlier')),
               Card(child: Column(children: [for (final w in earlier) tile(w)])),
             ],
           ],
@@ -244,7 +317,7 @@ class _WorkoutsTab extends ConsumerWidget {
             children: [
               FloatingActionButton.small(
                 heroTag: 'timer',
-                tooltip: 'Workout timer',
+                tooltip: context.tr('Workout timer'),
                 onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const WorkoutTimerScreen())),
                 child: const Icon(Icons.timer_outlined),
@@ -254,7 +327,7 @@ class _WorkoutsTab extends ConsumerWidget {
                 heroTag: 'add_workout',
                 onPressed: () => showAddWorkout(context, ref),
                 icon: const Icon(Icons.add),
-                label: const Text('Log workout'),
+                label: Text(context.tr('Log workout')),
               ),
             ],
           ),
@@ -272,7 +345,7 @@ Future<void> showAddWorkout(
   String initialType = 'brisk_walk',
 }) async {
   final weight = ref.read(profileProvider)?.weightKg ?? 65;
-  var type = workoutTypeById(initialType);
+  var type = workoutTypeIn(ref.read(allWorkoutTypesProvider), initialType);
   final minutes = TextEditingController(text: '$initialMinutes');
   final kcal = TextEditingController();
   final notes = TextEditingController();
@@ -287,22 +360,28 @@ Future<void> showAddWorkout(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setS) => AlertDialog(
-        title: const Text('Log workout'),
+        title: Text(context.tr('Log workout')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              DropdownButtonFormField<WorkoutType>(
-                initialValue: type,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Activity'),
-                items: [
-                  for (final t in kWorkoutTypes) DropdownMenuItem(value: t, child: Text(t.name)),
-                ],
-                onChanged: (t) => setS(() {
-                  type = t ?? type;
-                  if (!kcalEdited) kcal.text = '${auto()}';
-                }),
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () async {
+                  final t = await pickWorkoutType(ctx, selectedId: type.id);
+                  if (t == null) return;
+                  setS(() {
+                    type = t;
+                    if (!kcalEdited) kcal.text = '${auto()}';
+                  });
+                },
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: context.tr('Activity'),
+                    suffixIcon: Icon(Icons.arrow_drop_down),
+                  ),
+                  child: Text('${type.name}  (MET ${type.met.toStringAsFixed(1)})'),
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -331,7 +410,7 @@ Future<void> showAddWorkout(
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.tr('Cancel'))),
           TextButton(
             onPressed: () async {
               final m = parseNum(minutes.text)?.round();
@@ -346,7 +425,7 @@ Future<void> showAddWorkout(
                   );
               if (ctx.mounted) Navigator.pop(ctx);
             },
-            child: const Text('Save'),
+            child: Text(context.tr('Save')),
           ),
         ],
       ),

@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/i18n/i18n.dart';
 
 /// 8-point compass direction for a heading in degrees (0 = north, clockwise).
 String compassDirection(double heading) {
@@ -67,7 +68,7 @@ class _CompassScreenState extends State<CompassScreen> {
   Widget build(BuildContext context) {
     final stream = _headings;
     return Scaffold(
-      appBar: AppBar(title: const Text('Compass')),
+      appBar: AppBar(title: Text(context.tr('Compass'))),
       body: stream == null
           ? const _Message('The compass needs a phone with a magnetic sensor (Android or iOS).')
           : StreamBuilder<double?>(

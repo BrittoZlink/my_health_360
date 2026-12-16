@@ -1,12 +1,19 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/storage.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../onboarding_profile/profile_state.dart';
+import '../journal_state.dart';
+import '../meal_score_state.dart';
 import '../nutrition_state.dart';
 import 'add_food_screen.dart';
+import 'food_rating_chip.dart';
+import 'meal_journal.dart';
+import 'quick_log_screen.dart';
+import 'recipes_screen.dart';
+import '../../../core/i18n/i18n.dart';
 
 class DiaryScreen extends ConsumerStatefulWidget {
   const DiaryScreen({super.key});
@@ -43,7 +50,15 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Food diary'),
-        actions: [IconButton(icon: const Icon(Icons.calendar_month_outlined), onPressed: _pickDay)],
+        actions: [
+          IconButton(
+            tooltip: 'Recipes',
+            icon: const Icon(Icons.menu_book_outlined),
+            onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => RecipesScreen(day: _day))),
+          ),
+          IconButton(icon: const Icon(Icons.calendar_month_outlined), onPressed: _pickDay),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -117,6 +132,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                           color: AppColors.fibre),
                     ],
                   ),
+                  _DayScore(dayKey: key),
                 ],
               ),
             ),
@@ -160,7 +176,7 @@ class _MealSection extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                tooltip: 'Copy from previous day',
+                tooltip: context.tr('Copy from previous day'),
                 icon: const Icon(Icons.content_copy_outlined, size: 20),
                 onPressed: () async {
                   final n = await ref
@@ -174,7 +190,14 @@ class _MealSection extends ConsumerWidget {
                 },
               ),
               IconButton(
-                tooltip: 'Add food',
+                tooltip: 'Quick log (type or speak)',
+                icon: const Icon(Icons.bolt, size: 22, color: AppColors.cyan),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => QuickLogScreen(meal: meal, day: day)),
+                ),
+              ),
+              IconButton(
+                tooltip: context.tr('Add food'),
                 icon: const Icon(Icons.add_circle, color: AppColors.emerald),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => AddFoodScreen(meal: meal, day: day)),
@@ -183,6 +206,7 @@ class _MealSection extends ConsumerWidget {
             ],
           ),
         ),
+        _MealScore(day: day, meal: meal),
         if (entries.isEmpty)
           Card(
             child: Padding(
@@ -220,7 +244,67 @@ class _MealSection extends ConsumerWidget {
               ],
             ),
           ),
+        MealJournalRow(day: day, meal: meal),
       ],
+    );
+  }
+}
+
+/// Meal health score badge with a one-line reason.
+class _MealScore extends ConsumerWidget {
+  const _MealScore({required this.day, required this.meal});
+  final DateTime day;
+  final MealType meal;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = ref.watch(mealScoreProvider(journalKey(dayKey(day), meal)));
+    if (r == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          ScoreBadge(result: r),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('${r.label}: ${r.why}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Day health score row inside the summary card.
+class _DayScore extends ConsumerWidget {
+  const _DayScore({required this.dayKey});
+  final String dayKey;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = ref.watch(dayScoreProvider(dayKey));
+    if (r == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Row(
+        children: [
+          ScoreBadge(result: r, large: true),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Day health score  -  ${r.label}',
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(r.why, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

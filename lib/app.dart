@@ -1,7 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/i18n/i18n.dart';
 import 'core/storage/storage.dart';
 import 'core/theme/app_theme.dart';
 import 'features/onboarding_profile/profile_state.dart';
@@ -42,6 +46,13 @@ class MyHealthApp extends ConsumerWidget {
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         themeMode: ref.watch(themeModeProvider),
+        locale: ref.watch(languageProvider).locale,
+        supportedLocales: [for (final l in AppLang.values) l.locale],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         home: const SplashScreen(),
       );
 }

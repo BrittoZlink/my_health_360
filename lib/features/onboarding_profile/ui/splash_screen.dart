@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -6,6 +6,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../shell/home_shell.dart';
 import '../profile_state.dart';
 import 'onboarding_screen.dart';
+import '../../../core/i18n/i18n.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -40,11 +41,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             children: [
               const AppLogo(size: 132),
               const SizedBox(height: 24),
-              Text('MY HEALTH 360',
+              Text(context.tr('MY HEALTH 360'),
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       color: Colors.white, fontWeight: FontWeight.w800, letterSpacing: 2)),
               const SizedBox(height: 6),
-              const Text('Your complete wellness companion',
+              Text(context.tr('Your complete wellness companion'),
                   style: TextStyle(color: Colors.white60)),
             ],
           ),
