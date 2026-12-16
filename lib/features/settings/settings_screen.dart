@@ -9,6 +9,7 @@ import '../../core/i18n/i18n.dart';
 import '../../core/storage/storage.dart';
 import '../../core/units/units.dart';
 import '../../core/widgets/widgets.dart';
+import '../activity/ui/tracking_settings_tiles.dart';
 import '../dashboard_reports/report_data.dart';
 import '../nutrition/nutrition_state.dart';
 import '../onboarding_profile/profile_state.dart';
@@ -137,6 +138,15 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const RemindersScreen())),
               ),
+            ]),
+          ),
+          SectionTitle(context.tr('Steps and GPS')),
+          const Card(
+            child: Column(children: [
+              StepIntervalTile(),
+              Divider(height: 1),
+              GpsIntervalTile(),
+              StepNotificationTile(),
             ]),
           ),
           SectionTitle(context.tr('Export and backup')),

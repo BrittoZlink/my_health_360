@@ -72,11 +72,17 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
         children: [
           SegmentedButton<int>(
+            showSelectedIcon: false, // the tick took the room "Week" needs
             segments: [
-              ButtonSegment(value: 7, label: Text(context.tr('Week'))),
-              ButtonSegment(value: 30, label: Text(context.tr('Month'))),
-              ButtonSegment(value: 90, label: Text(context.tr('3 months'))),
-              ButtonSegment(value: 0, label: Text(context.tr('Day'))),
+              for (final (days, label) in const [(7, 'Week'), (30, 'Month'), (90, '3 months'), (0, 'Day')])
+                ButtonSegment(
+                  value: days,
+                  // One line always: long or large text shrinks instead of wrapping.
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(context.tr(label), maxLines: 1, softWrap: false),
+                  ),
+                ),
             ],
             selected: {_days},
             onSelectionChanged: (s) => setState(() {
@@ -128,12 +134,19 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
               goal: goals.sleepMin / 60,
               color: AppColors.sleep,
               decimals: 1),
-          SectionTitle('Run, cycle and ride (km)'),
+          SectionTitle(context.tr('Run and cycle (km)')),
           _BarCard(
               stats: stats,
               value: (s) => s.trackedKm,
               goal: null,
               color: AppColors.emerald,
+              decimals: 1),
+          SectionTitle(context.tr('Rides (km)')),
+          _BarCard(
+              stats: stats,
+              value: (s) => s.rideKm,
+              goal: null,
+              color: AppColors.carbs,
               decimals: 1),
           SectionTitle('Resting heart rate (bpm)'),
           _HeartCard(stats: stats),

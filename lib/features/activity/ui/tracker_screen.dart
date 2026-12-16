@@ -10,8 +10,8 @@ import 'session_detail_screen.dart';
 import 'tracker_common.dart';
 import '../../../core/i18n/i18n.dart';
 
-/// Entry screen of GPS tracking: pick running, cycling or two-wheeler, and see
-/// the history of past sessions.
+/// Entry screen of GPS tracking: pick an exercise or a vehicle, and see the
+/// history of past sessions.
 class ActivityTrackerScreen extends ConsumerWidget {
   const ActivityTrackerScreen({super.key});
 
@@ -43,7 +43,9 @@ class ActivityTrackerScreen extends ConsumerWidget {
               ),
             ),
           const SizedBox(height: 4),
-          for (final m in TrackMode.values)
+          for (final m in TrackMode.values) ...[
+            if (m == TrackMode.running) SectionTitle(context.tr('Exercise')),
+            if (m == TrackMode.twoWheeler) SectionTitle(context.tr('Ride')),
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Card(
@@ -67,13 +69,13 @@ class ActivityTrackerScreen extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(m.label,
+                              Text(context.tr(m.label),
                                   style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                               Text(
                                 switch (m) {
                                   TrackMode.running => 'Distance, pace, splits and route',
                                   TrackMode.cycling => 'Distance, speed, climb and route',
-                                  TrackMode.twoWheeler => 'Trip speed, distance and route',
+                                  _ => 'Trip speed, distance and route',
                                 },
                                 style: text.bodySmall,
                               ),
@@ -87,6 +89,7 @@ class ActivityTrackerScreen extends ConsumerWidget {
                 ),
               ),
             ),
+          ],
           SectionTitle(context.tr('History')),
           if (sessions.isEmpty)
             const Card(

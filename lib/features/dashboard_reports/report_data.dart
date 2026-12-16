@@ -26,6 +26,7 @@ class DayStat {
     this.workoutMin = 0,
     this.weightKg,
     this.trackedKm = 0,
+    this.rideKm = 0,
     this.restingBpm,
   });
 
@@ -43,8 +44,11 @@ class DayStat {
   final int workoutMin;
   final double? weightKg;
 
-  /// Distance of GPS runs, rides and trips.
+  /// Distance of GPS runs and cycle rides.
   final double trackedKm;
+
+  /// Distance in vehicles (two-wheeler, car, bus, train). Not exercise.
+  final double rideKm;
 
   /// Average resting heart rate measured that day.
   final double? restingBpm;
@@ -98,9 +102,11 @@ List<DayStat> buildDayStats(ReportInputs d, {required int days, DateTime? end}) 
   }
 
   final kmBy = <String, double>{};
+  final rideBy = <String, double>{};
   for (final t in d.sessions) {
     final k = dayKey(t.start);
-    kmBy[k] = (kmBy[k] ?? 0) + t.distanceM / 1000;
+    final by = t.mode.isVehicle ? rideBy : kmBy;
+    by[k] = (by[k] ?? 0) + t.distanceM / 1000;
   }
   final hrBy = <String, List<int>>{};
   for (final h in d.heartRates) {
@@ -127,6 +133,7 @@ List<DayStat> buildDayStats(ReportInputs d, {required int days, DateTime? end}) 
       workoutMin: w.fold(0, (s, e) => s + e.minutes),
       weightKg: weightBy[k],
       trackedKm: kmBy[k] ?? 0,
+      rideKm: rideBy[k] ?? 0,
       restingBpm: hrBy[k] == null
           ? null
           : hrBy[k]!.reduce((a, b) => a + b) / hrBy[k]!.length,

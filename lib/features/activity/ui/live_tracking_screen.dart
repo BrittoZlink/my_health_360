@@ -10,6 +10,7 @@ import '../gps/tracking_state.dart';
 import 'route_map.dart';
 import 'session_detail_screen.dart';
 import 'tracker_common.dart';
+import 'tracking_settings_tiles.dart';
 import '../../../core/i18n/i18n.dart';
 
 /// Live screen for one tracking mode: start, pause, resume and stop.
@@ -45,7 +46,7 @@ class LiveTrackingScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          if (m == TrackMode.twoWheeler) _banner(context, Icons.health_and_safety, kTwoWheelerSafety),
+          if (m.isDriving) _banner(context, Icons.health_and_safety, kDrivingSafety),
           if (s.message != null && s.status == TrackStatus.idle && s.needsSettings)
             _banner(context, Icons.location_off, s.message!,
                 action: TextButton(
@@ -113,7 +114,7 @@ class LiveTrackingScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
           _controls(context, ref, s, n, color),
-          if (!s.active) _settings(context, ref, m),
+          _settings(context, ref, m, active: s.active),
           if (m == TrackMode.running && s.splits.isNotEmpty) ...[
             const SectionTitle('Splits'),
             Card(child: Column(children: [for (final sp in s.splits.reversed) _splitRow(context, sp)])),
@@ -121,7 +122,7 @@ class LiveTrackingScreen extends ConsumerWidget {
           if (!m.showsCalories)
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: Text('Calories are not shown for two-wheeler trips because riding is not exercise.',
+              child: Text('Calories are not shown for rides because sitting in a vehicle is not exercise.',
                   style: text.bodySmall, textAlign: TextAlign.center),
             ),
         ],
@@ -192,21 +193,22 @@ class LiveTrackingScreen extends ConsumerWidget {
     if (r == 'discard') await n.discard();
   }
 
-  /// Options shown before a session starts.
-  Widget _settings(BuildContext context, WidgetRef ref, TrackMode m) {
+  /// Tracking options. The GPS interval can also be changed during a session.
+  Widget _settings(BuildContext context, WidgetRef ref, TrackMode m, {required bool active}) {
     final alert = ref.watch(speedAlertProvider);
     final auto = ref.watch(autoPauseProvider);
     return Card(
       child: Column(
         children: [
-          if (m != TrackMode.twoWheeler)
+          const GpsIntervalTile(),
+          if (!active && !m.isVehicle)
             SwitchListTile(
               title: const Text('Auto-pause'),
               subtitle: const Text('Stop the timer when you stand still'),
               value: auto,
               onChanged: (v) => ref.read(autoPauseProvider.notifier).set(v),
             ),
-          if (m == TrackMode.twoWheeler)
+          if (!active && m.isVehicle)
             ListTile(
               title: const Text('Speed alert'),
               subtitle: const Text('Vibrate and beep above this speed'),
@@ -219,7 +221,7 @@ class LiveTrackingScreen extends ConsumerWidget {
                 onChanged: (v) => ref.read(speedAlertProvider.notifier).set(v ?? 0),
               ),
             ),
-          const ListTile(
+          if (!active) const ListTile(
             leading: Icon(Icons.battery_saver, size: 20),
             title: Text('Tracking keeps running when the screen is off. '
                 'If your phone stops it, allow background activity for this app.'),

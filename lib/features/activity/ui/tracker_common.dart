@@ -9,16 +9,22 @@ IconData modeIcon(TrackMode m) => switch (m) {
       TrackMode.running => Icons.directions_run,
       TrackMode.cycling => Icons.directions_bike,
       TrackMode.twoWheeler => Icons.two_wheeler,
+      TrackMode.car => Icons.directions_car,
+      TrackMode.bus => Icons.directions_bus,
+      TrackMode.train => Icons.train,
     };
 
 Color modeColor(TrackMode m) => switch (m) {
       TrackMode.running => AppColors.emerald,
       TrackMode.cycling => AppColors.cyan,
       TrackMode.twoWheeler => AppColors.carbs,
+      TrackMode.car => const Color(0xFF6C8CFF),
+      TrackMode.bus => const Color(0xFFFF8A5C),
+      TrackMode.train => const Color(0xFFC77DFF),
     };
 
-const kTwoWheelerSafety =
-    'Safety: do not use the phone while riding. Start tracking before you set off and stop it when you park.';
+const kDrivingSafety =
+    'Safety: do not use the phone while riding or driving. Start tracking before you set off and stop it when you park.';
 
 /// "5.20 km" style distance.
 String distanceText(double m) => '${formatKm(m)} km';

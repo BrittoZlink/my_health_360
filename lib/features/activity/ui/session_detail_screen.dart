@@ -145,10 +145,10 @@ class SessionDetailScreen extends ConsumerWidget {
               ),
             ),
           ],
-          if (s.mode == TrackMode.twoWheeler)
+          if (s.mode.isDriving)
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: Text(kTwoWheelerSafety,
+              child: Text(kDrivingSafety,
                   style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
             ),
         ],

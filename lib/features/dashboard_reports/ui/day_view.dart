@@ -53,7 +53,8 @@ class DayProgressView extends ConsumerWidget {
         s.sleepMin == 0 &&
         workouts.isEmpty &&
         s.weightKg == null &&
-        s.trackedKm == 0;
+        s.trackedKm == 0 &&
+        s.rideKm == 0;
 
     Widget goalRow(IconData icon, Color color, String label, double value, double goal, String shown) {
       final pct = goal <= 0 ? 0.0 : (value / goal).clamp(0, 1).toDouble();
@@ -173,10 +174,11 @@ class DayProgressView extends ConsumerWidget {
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: Row(children: [
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _Cell('${s.workoutMin} min', 'exercise'),
               _Cell('${s.workoutKcal}', 'kcal burned'),
-              _Cell(s.trackedKm > 0 ? '${s.trackedKm.toStringAsFixed(1)} km' : '-', 'run / ride'),
+              _Cell(s.trackedKm > 0 ? '${s.trackedKm.toStringAsFixed(1)} km' : '-', 'run / cycle'),
+              _Cell(s.rideKm > 0 ? '${s.rideKm.toStringAsFixed(1)} km' : '-', 'ride'),
               _Cell(
                   s.weightKg == null
                       ? '-'

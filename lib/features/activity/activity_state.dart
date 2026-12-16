@@ -8,6 +8,7 @@ import 'package:pedometer/pedometer.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/storage/storage.dart';
+import 'steps/step_flusher.dart';
 import 'steps/step_service.dart';
 import 'workout_catalog.dart';
 import 'steps/step_store.dart';
@@ -149,6 +150,7 @@ class StepsState {
     this.enabled = true,
     this.startOnBoot = true,
     this.background = false,
+    this.intervalSec = StepStore.defaultIntervalSec,
   });
   final int today;
   final StepStatus status;
@@ -162,12 +164,16 @@ class StepsState {
   /// True while the Android background service is doing the counting.
   final bool background;
 
+  /// Seconds between two updates of the step count.
+  final int intervalSec;
+
   StepsState copyWith({
     int? today,
     StepStatus? status,
     bool? enabled,
     bool? startOnBoot,
     bool? background,
+    int? intervalSec,
   }) =>
       StepsState(
         today: today ?? this.today,
@@ -175,15 +181,18 @@ class StepsState {
         enabled: enabled ?? this.enabled,
         startOnBoot: startOnBoot ?? this.startOnBoot,
         background: background ?? this.background,
+        intervalSec: intervalSec ?? this.intervalSec,
       );
 }
 
 class _ResumeObserver with WidgetsBindingObserver {
-  _ResumeObserver(this.onResume);
+  _ResumeObserver(this.onResume, this.onPause);
   final VoidCallback onResume;
+  final VoidCallback onPause;
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) onResume();
+    if (s == AppLifecycleState.paused) onPause();
   }
 }
 
@@ -197,10 +206,13 @@ class StepsNotifier extends Notifier<StepsState> {
   late final _ResumeObserver _observer;
   bool _starting = false;
 
+  /// Used only while the app itself counts (no background service).
+  StepFlusher? _flusher;
+
   @override
   StepsState build() {
     _store = StepStore(ref.read(sharedPrefsProvider));
-    _observer = _ResumeObserver(refresh);
+    _observer = _ResumeObserver(refresh, () => _flusher?.flush());
     WidgetsBinding.instance.addObserver(_observer);
     ref.onDispose(() {
       WidgetsBinding.instance.removeObserver(_observer);
@@ -212,6 +224,7 @@ class StepsNotifier extends Notifier<StepsState> {
       today: _store.stepsFor(DateTime.now()),
       enabled: _store.enabled,
       startOnBoot: _store.startOnBoot,
+      intervalSec: _store.intervalSec,
     );
   }
 
@@ -245,7 +258,8 @@ class StepsNotifier extends Notifier<StepsState> {
       if (StepService.supported) {
         // Android 13+ needs this to show the "steps today" notification.
         final np = await FlutterForegroundTask.checkNotificationPermission();
-        if (np != NotificationPermission.granted) {
+        if (np != NotificationPermission.granted && !_store.notificationAsked) {
+          await _store.setNotificationAsked();
           await FlutterForegroundTask.requestNotificationPermission();
         }
         FlutterForegroundTask.addTaskDataCallback(_onTaskData);
@@ -271,20 +285,29 @@ class StepsNotifier extends Notifier<StepsState> {
   }
 
   void _listenInApp() {
+    _flusher?.flush();
     _sub?.cancel();
     state = state.copyWith(background: false);
-    _sub = Pedometer.stepCountStream.listen(
-      (e) async {
-        final steps = await _store.onSensor(e.steps, DateTime.now());
-        state = state.copyWith(today: steps, status: StepStatus.active);
+    final flusher = _flusher = StepFlusher(
+      interval: Duration(seconds: _store.intervalSec),
+      save: (counter, at) async {
+        await _store.onSensor(counter, at);
+        if (!ref.mounted) return;
+        state = state.copyWith(
+            today: _store.stepsFor(DateTime.now()), status: StepStatus.active);
       },
+    );
+    _sub = Pedometer.stepCountStream.listen(
+      (e) => flusher.onReading(e.steps),
       onError: (_) => state = state.copyWith(status: StepStatus.unavailable),
     );
   }
 
   /// Called by the background service whenever the step total changes.
   void _onTaskData(Object data) async {
-    if (data is! Map || data['steps'] is! num) return;
+    if (data is! Map) return;
+    if (data['flushed'] == true) StepService.onFlushed();
+    if (data['steps'] is! num) return;
     await _store.reload();
     state = state.copyWith(
       today: _store.stepsFor(DateTime.now()),
@@ -295,6 +318,8 @@ class StepsNotifier extends Notifier<StepsState> {
 
   /// Re-reads today's total; restarts counting if the system stopped it.
   Future<void> refresh() async {
+    await _flusher?.flush();
+    await StepService.flush();
     await _store.reload();
     state = state.copyWith(today: _store.stepsFor(DateTime.now()));
     if (_store.enabled && StepService.supported && !await StepService.isRunning) {
@@ -307,10 +332,23 @@ class StepsNotifier extends Notifier<StepsState> {
 
   /// Start or stop counting steps. Steps walked while off are not counted.
   Future<void> setEnabled(bool value) async {
+    if (!value) {
+      // Keep the steps walked up to now.
+      await _flusher?.flush();
+      await StepService.flush();
+    }
     await _store.setEnabled(value);
     state = state.copyWith(
         enabled: value, status: value ? StepStatus.starting : StepStatus.paused);
     await _start();
+  }
+
+  /// Changes how often the count is saved and shown.
+  Future<void> setIntervalSec(int sec) async {
+    await _store.setIntervalSec(sec);
+    state = state.copyWith(intervalSec: _store.intervalSec);
+    _flusher?.setInterval(Duration(seconds: _store.intervalSec));
+    await StepService.setInterval(_store.intervalSec);
   }
 
   Future<void> setStartOnBoot(bool value) async {

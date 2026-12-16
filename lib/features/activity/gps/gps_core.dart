@@ -7,7 +7,10 @@ import 'dart:math' as math;
 enum TrackMode {
   running('running', 'Running', 'run', true, true),
   cycling('cycling', 'Cycling', 'cycle', true, false),
-  twoWheeler('two_wheeler', 'Two-wheeler', null, false, false);
+  twoWheeler('two_wheeler', 'Two-wheeler', null, false, false),
+  car('car', 'Car', null, false, false),
+  bus('bus', 'Bus', null, false, false),
+  train('train', 'Train', null, false, false);
 
   const TrackMode(this.id, this.label, this.workoutTypeId, this.showsCalories, this.usesPace);
   final String id;
@@ -20,6 +23,19 @@ enum TrackMode {
 
   /// Running shows pace (min/km); the other modes show speed (km/h).
   final bool usesPace;
+
+  /// A ride in a vehicle, not exercise.
+  bool get isVehicle => switch (this) {
+        running || cycling => false,
+        twoWheeler || car || bus || train => true,
+      };
+
+  /// The user may be driving, so show the safety note.
+  bool get isDriving => this == twoWheeler || this == car;
+
+  /// Worst GPS accuracy (metres) that is still used. The signal is weaker
+  /// inside a bus or a train coach.
+  double get maxAccuracyM => this == bus || this == train ? 60 : 30;
 
   static TrackMode fromId(String id) =>
       TrackMode.values.firstWhere((m) => m.id == id, orElse: () => TrackMode.running);
@@ -137,7 +153,7 @@ double cyclingMet(double kmh) => _interp(kmh, const [
 double? metFor(TrackMode mode, double avgKmh) => switch (mode) {
       TrackMode.running => runningMet(avgKmh),
       TrackMode.cycling => cyclingMet(avgKmh),
-      TrackMode.twoWheeler => null,
+      TrackMode.twoWheeler || TrackMode.car || TrackMode.bus || TrackMode.train => null,
     };
 
 /// Calories = MET x weight (kg) x hours.
@@ -201,7 +217,7 @@ class ElevationTracker {
 /// no movement was seen for [after].
 class AutoPauseDetector {
   AutoPauseDetector({this.after = const Duration(seconds: 8)});
-  final Duration after;
+  Duration after;
   DateTime? _lastMove;
 
   void onMove(DateTime t) => _lastMove = t;
@@ -212,6 +228,15 @@ class AutoPauseDetector {
     return m != null && now.difference(m) >= after;
   }
 }
+
+// ---- GPS reading interval --------------------------------------------------
+
+/// Without a usable reading for this long, the speed on screen is out of date
+/// and is shown as 0. Grows with the interval chosen by the user.
+Duration staleAfter(int intervalSec) => Duration(seconds: math.max(6, intervalSec * 2 + 2));
+
+/// How long without movement before auto-pause stops the timer.
+Duration autoPauseAfter(int intervalSec) => Duration(seconds: math.max(8, intervalSec * 2 + 2));
 
 // ---- Route storage ---------------------------------------------------------
 
@@ -258,12 +283,27 @@ class SessionAccumulator {
     this.maxSpeedMps = 60,
     this.minMoveM = 3,
     this.routeStepM = 8,
+    this.stillKmh = 1,
+    this.stillSlack = 1,
   });
+
+  factory SessionAccumulator.forMode(TrackMode m) => SessionAccumulator(
+        maxAccuracyM: m.maxAccuracyM,
+        stillKmh: m.isVehicle ? 2 : 1,
+        stillSlack: m.isVehicle ? 2 : 1,
+      );
 
   final double maxAccuracyM;
   final double maxSpeedMps;
   final double minMoveM;
   final double routeStepM;
+
+  /// Speeds below this are shown as 0.
+  final double stillKmh;
+
+  /// While the sensor reports (almost) no speed, a position change within
+  /// [stillSlack] x the GPS accuracy is drift, not movement.
+  final double stillSlack;
 
   double distanceM = 0;
   double currentSpeedKmh = 0;
@@ -274,13 +314,33 @@ class SessionAccumulator {
 
   Fix? _last;
   RoutePoint? _lastRoute;
+  DateTime? _lastGood;
+
+  /// The phone has reported a speed at least once.
+  bool _hasSpeedSensor = false;
   int _accepted = 0;
+
+  /// Readings good enough to trust, whether or not they added distance.
+  int goodFixes = 0;
 
   List<KmSplit> get splits => splitTracker.splits;
   double get elevationGainM => elevation.gainM;
 
   /// Forget the last fix, e.g. after a pause, so the gap does not count as distance.
   void breakSegment() => _last = null;
+
+  /// No reading arrived for a while: the last speed is no longer true.
+  void signalLost() => currentSpeedKmh = 0;
+
+  void _updateSpeed(double raw, double sinceLastS) {
+    if (raw < stillKmh) {
+      currentSpeedKmh = 0;
+    } else if (currentSpeedKmh == 0 || sinceLastS >= 5) {
+      currentSpeedKmh = raw; // readings far apart: averaging would lag behind
+    } else {
+      currentSpeedKmh = currentSpeedKmh * 0.5 + raw * 0.5;
+    }
+  }
 
   /// Returns true when the fix was used. [movingSec] = moving time so far.
   bool addFix(Fix f, int movingSec) {
@@ -290,6 +350,8 @@ class SessionAccumulator {
     final last = _last;
     if (last == null) {
       _last = f;
+      _lastGood = f.time;
+      goodFixes++;
       _accepted++;
       _addRoute(f);
       if (f.alt != null) elevation.add(f.alt!);
@@ -301,15 +363,28 @@ class SessionAccumulator {
     final d = haversineM(last.lat, last.lon, f.lat, f.lon);
     if (d / dt > maxSpeedMps) return false; // a GPS jump
 
+    final sinceLastS = f.time.difference(_lastGood ?? last.time).inMilliseconds / 1000;
+    _lastGood = f.time;
+    goodFixes++;
+
+    // Phones that do not report a speed send 0, the same as standing still.
+    final sensor = f.speed ?? 0;
+    if (sensor > 0) _hasSpeedSensor = true;
+    if (sensor < 0.5 && d < math.max(minMoveM, (acc ?? 0) * stillSlack)) {
+      // Standing still: ignore the drift and show zero speed. The last position
+      // is kept, so no distance is lost when moving off again.
+      // Without a speed sensor, give a slow walker time to cover the distance.
+      if (_hasSpeedSensor || dt >= 10) currentSpeedKmh = 0;
+      return false;
+    }
     if (d < minMoveM) {
-      // Standing still: ignore the wobble but show zero speed.
-      if ((f.speed ?? 0) < 0.5) currentSpeedKmh = 0;
+      // Moving slowly: wait for more distance but keep the speed up to date.
+      _updateSpeed(sensor * 3.6, sinceLastS);
       return false;
     }
 
     distanceM += d;
-    final raw = (f.speed != null && f.speed! >= 0) ? f.speed! * 3.6 : d / dt * 3.6;
-    currentSpeedKmh = currentSpeedKmh == 0 ? raw : currentSpeedKmh * 0.5 + raw * 0.5;
+    _updateSpeed(sensor > 0 ? sensor * 3.6 : d / dt * 3.6, sinceLastS);
     _accepted++;
     if (_accepted >= 4 && (acc == null || acc <= 20) && currentSpeedKmh > maxSpeedKmh) {
       maxSpeedKmh = currentSpeedKmh;

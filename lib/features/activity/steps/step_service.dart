@@ -5,6 +5,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:pedometer/pedometer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'step_flusher.dart';
 import 'step_store.dart';
 
 /// Runs inside the Android foreground service (its own isolate) so steps are
@@ -17,31 +18,41 @@ void stepServiceCallback() {
 class StepTaskHandler extends TaskHandler {
   StreamSubscription<StepCount>? _sub;
   StepStore? _store;
+  StepFlusher? _flusher;
   int _shown = -1;
-  DateTime? _lastNotified;
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
     final prefs = await SharedPreferences.getInstance();
-    _store = StepStore(prefs);
-    _sub = Pedometer.stepCountStream.listen(_onCount, onError: (_) {});
+    final store = _store = StepStore(prefs);
+    await store.reload();
+    final flusher = _flusher = StepFlusher(
+      interval: Duration(seconds: store.intervalSec),
+      save: (counter, at) async {
+        await store.onSensor(counter, at);
+        await _publish(store.stepsFor(DateTime.now()));
+      },
+    );
+    _sub = Pedometer.stepCountStream.listen((e) => flusher.onReading(e.steps), onError: (_) {});
   }
 
-  Future<void> _onCount(StepCount e) async {
-    final store = _store;
-    if (store == null) return;
-    final steps = await store.onSensor(e.steps, DateTime.now());
-    await _publish(steps);
+  /// Messages from the app: save now, or use a new interval.
+  @override
+  void onReceiveData(Object data) async {
+    final flusher = _flusher;
+    if (flusher == null || data is! Map) return;
+    final sec = data['interval'];
+    if (sec is num) flusher.setInterval(Duration(seconds: sec.toInt()));
+    if (data['flush'] == true) {
+      await flusher.flush();
+      FlutterForegroundTask.sendDataToMain({'flushed': true});
+    }
   }
 
   Future<void> _publish(int steps) async {
     if (steps == _shown) return;
     _shown = steps;
     FlutterForegroundTask.sendDataToMain({'steps': steps});
-    // Battery: update the notification at most every 20 s.
-    final now = DateTime.now();
-    if (_lastNotified != null && now.difference(_lastNotified!).inSeconds < 20) return;
-    _lastNotified = now;
     await FlutterForegroundTask.updateService(
       notificationTitle: 'My Health 360',
       notificationText: '$steps steps today',
@@ -53,6 +64,7 @@ class StepTaskHandler extends TaskHandler {
   void onRepeatEvent(DateTime timestamp) async {
     final store = _store;
     if (store == null) return;
+    await _flusher?.flush();
     await store.reload();
     await _publish(store.stepsFor(DateTime.now()));
   }
@@ -60,6 +72,7 @@ class StepTaskHandler extends TaskHandler {
   @override
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
     await _sub?.cancel();
+    await _flusher?.dispose();
   }
 }
 
@@ -69,12 +82,48 @@ class StepService {
 
   static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+  static const channelId = 'step_counter';
+
   static bool _initialised = false;
+
+  static Completer<void>? _flushed;
+
+  /// Asks the background counter to save its waiting reading and waits for it
+  /// (at most one second, in case the service does not answer).
+  static Future<void> flush() async {
+    if (!supported) return;
+    try {
+      if (!await isRunning) return;
+      final done = _flushed ??= Completer<void>();
+      FlutterForegroundTask.sendDataToTask({'flush': true});
+      await done.future.timeout(const Duration(seconds: 1), onTimeout: () {});
+      if (identical(_flushed, done)) _flushed = null;
+    } catch (_) {
+      // The waiting reading is saved later by the service itself.
+    }
+  }
+
+  /// Called when the background counter reports that it has saved.
+  static void onFlushed() {
+    final done = _flushed;
+    _flushed = null;
+    if (done != null && !done.isCompleted) done.complete();
+  }
+
+  /// Uses a new interval at once, without restarting the counter.
+  static Future<void> setInterval(int sec) async {
+    if (!supported) return;
+    try {
+      if (await isRunning) FlutterForegroundTask.sendDataToTask({'interval': sec});
+    } catch (_) {
+      // The service reads the saved interval when it starts.
+    }
+  }
 
   static void init({required bool autoRunOnBoot}) {
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
-        channelId: 'step_counter',
+        channelId: channelId,
         channelName: 'Step counter',
         channelDescription: 'Shows today\'s steps while counting runs in the background.',
         onlyAlertOnce: true,
@@ -98,6 +147,7 @@ class StepService {
     // Re-run init so the boot option always matches the setting.
     init(autoRunOnBoot: autoRunOnBoot);
     if (await isRunning) {
+      await flush(); // the old counter must not save after the new one starts
       await FlutterForegroundTask.restartService();
       return true;
     }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/storage/storage.dart' show dayKey;
+import '../../../core/units/interval.dart';
 
 /// Turns the phone's cumulative step counter into per-day steps and saves them.
 ///
@@ -22,9 +23,23 @@ class StepStore {
   static const histKey = 'steps_history_v1'; // {"yyyy-MM-dd": steps}
   static const enabledKey = 'steps_enabled_v1';
   static const bootKey = 'steps_boot_v1';
+  static const intervalKey = 'steps_interval_v1';
+  static const notifAskedKey = 'steps_notif_asked_v1';
+  static const defaultIntervalSec = 10;
 
   bool get enabled => prefs.getBool(enabledKey) ?? true;
   bool get startOnBoot => prefs.getBool(bootKey) ?? true;
+
+  /// Seconds between two saves of the step count.
+  int get intervalSec =>
+      (prefs.getInt(intervalKey) ?? defaultIntervalSec).clamp(kMinIntervalSec, kMaxIntervalSec);
+
+  Future<void> setIntervalSec(int sec) =>
+      prefs.setInt(intervalKey, sec.clamp(kMinIntervalSec, kMaxIntervalSec));
+
+  /// The notification permission was asked for once; do not ask at every start.
+  bool get notificationAsked => prefs.getBool(notifAskedKey) ?? false;
+  Future<void> setNotificationAsked() => prefs.setBool(notifAskedKey, true);
 
   Future<void> reload() => prefs.reload();
 

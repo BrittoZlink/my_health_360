@@ -49,10 +49,10 @@ class TrackingState {
   /// Timer stopped automatically because the user is standing still.
   final bool autoPaused;
 
-  /// Two-wheeler speed is above the alert limit.
+  /// Vehicle speed is above the alert limit.
   final bool speedAlert;
 
-  /// At least one usable GPS reading has arrived.
+  /// Usable GPS readings are arriving.
   final bool hasFix;
 
   /// A message to show the user (permission problems, "too short to save"...).
@@ -72,6 +72,10 @@ class TrackingNotifier extends Notifier<TrackingState> {
   Timer? _timer;
   SessionAccumulator _acc = SessionAccumulator();
   final AutoPauseDetector _auto = AutoPauseDetector();
+  int _intervalSec = GpsIntervalNotifier.defaultSec;
+  int _listenId = 0;
+  DateTime _lastGoodFix = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _lastFix = DateTime.fromMillisecondsSinceEpoch(0);
   int _moving = 0;
   DateTime? _startedAt;
   DateTime _lastAlert = DateTime.fromMillisecondsSinceEpoch(0);
@@ -81,11 +85,25 @@ class TrackingNotifier extends Notifier<TrackingState> {
 
   @override
   TrackingState build() {
+    // A new interval applies at once, also in the middle of a session.
+    ref.listen<int>(gpsIntervalProvider, (_, sec) {
+      _setInterval(sec);
+      if (state.status == TrackStatus.tracking) _listen();
+    });
     ref.onDispose(() {
       _sub?.cancel();
       _timer?.cancel();
     });
     return const TrackingState();
+  }
+
+  void _setInterval(int sec) {
+    _intervalSec = sec;
+    _auto.after = autoPauseAfter(sec);
+    // Give the new interval time to deliver its first reading.
+    final now = DateTime.now();
+    _auto.reset(now);
+    _lastGoodFix = now;
   }
 
   double get _weightKg => ref.read(profileProvider)?.weightKg ?? 65;
@@ -123,11 +141,12 @@ class TrackingNotifier extends Notifier<TrackingState> {
           mode: mode, message: problem.message, needsSettings: problem.needsSettings);
       return;
     }
-    _acc = SessionAccumulator();
+    _acc = SessionAccumulator.forMode(mode);
     _moving = 0;
     _startedAt = DateTime.now();
-    _autoPauseOn = ref.read(autoPauseProvider) && mode != TrackMode.twoWheeler;
-    _alertKmh = mode == TrackMode.twoWheeler ? ref.read(speedAlertProvider) : 0;
+    _autoPauseOn = ref.read(autoPauseProvider) && !mode.isVehicle;
+    _setInterval(ref.read(gpsIntervalProvider));
+    _alertKmh = mode.isVehicle ? ref.read(speedAlertProvider) : 0;
     _auto.reset(_startedAt!);
     _autoPaused = false;
     state = TrackingState(status: TrackStatus.tracking, mode: mode);
@@ -140,8 +159,10 @@ class TrackingNotifier extends Notifier<TrackingState> {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return AndroidSettings(
         accuracy: _accuracy(),
-        distanceFilter: 5,
-        intervalDuration: const Duration(seconds: 2),
+        // No distance filter: readings must also arrive while standing still,
+        // otherwise the last speed would stay on screen.
+        distanceFilter: 0,
+        intervalDuration: Duration(seconds: _intervalSec),
         foregroundNotificationConfig: ForegroundNotificationConfig(
           notificationTitle: 'My Health 360',
           notificationText: '${state.mode.label} is being tracked',
@@ -154,8 +175,9 @@ class TrackingNotifier extends Notifier<TrackingState> {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       return AppleSettings(
         accuracy: _accuracy(),
-        activityType: ActivityType.fitness,
-        distanceFilter: 5,
+        activityType:
+            state.mode.isVehicle ? ActivityType.automotiveNavigation : ActivityType.fitness,
+        distanceFilter: 0,
         pauseLocationUpdatesAutomatically: false,
         showBackgroundLocationIndicator: true,
         allowBackgroundLocationUpdates: true,
@@ -164,13 +186,19 @@ class TrackingNotifier extends Notifier<TrackingState> {
     return const LocationSettings(accuracy: LocationAccuracy.best);
   }
 
-  /// Battery: full-power GPS only for vehicles; walking and running use `high`,
-  /// and a 5 m distance filter stops the radio waking for tiny movements.
+  /// Full-power GPS only for vehicles; running and cycling use `high`. Battery
+  /// use is mostly set by the reading interval the user picks.
   LocationAccuracy _accuracy() =>
-      state.mode == TrackMode.twoWheeler ? LocationAccuracy.best : LocationAccuracy.high;
+      state.mode.isVehicle ? LocationAccuracy.best : LocationAccuracy.high;
 
-  void _listen() {
-    _sub?.cancel();
+  Future<void> _listen() async {
+    final id = ++_listenId;
+    final old = _sub;
+    _sub = null;
+    await old?.cancel();
+    // Stopped, paused or restarted again while waiting.
+    if (id != _listenId || state.status != TrackStatus.tracking) return;
+    _lastFix = DateTime.fromMillisecondsSinceEpoch(0);
     _sub = Geolocator.getPositionStream(locationSettings: _settings()).listen(
       _onPosition,
       onError: (_) {
@@ -181,6 +209,12 @@ class TrackingNotifier extends Notifier<TrackingState> {
 
   void _onPosition(Position p) {
     if (state.status != TrackStatus.tracking) return;
+    final now = DateTime.now();
+    // Only Android applies the interval itself; elsewhere skip the extra readings.
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      if (now.difference(_lastFix).inMilliseconds < _intervalSec * 1000 - 300) return;
+    }
+    _lastFix = now;
     final fix = Fix(
       lat: p.latitude,
       lon: p.longitude,
@@ -189,8 +223,11 @@ class TrackingNotifier extends Notifier<TrackingState> {
       accuracy: p.accuracy,
       speed: p.speed,
     );
-    final used = _acc.addFix(fix, _moving);
-    if (used && _acc.currentSpeedKmh >= 2) _auto.onMove(DateTime.now());
+    final before = _acc.goodFixes;
+    _acc.addFix(fix, _moving);
+    if (_acc.goodFixes == before) return; // too inaccurate to use
+    _lastGoodFix = now;
+    if (_acc.currentSpeedKmh >= 2) _auto.onMove(now);
     state = _snapshot(hasFix: true);
   }
 
@@ -199,7 +236,9 @@ class TrackingNotifier extends Notifier<TrackingState> {
     final now = DateTime.now();
     _autoPaused = _autoPauseOn && _auto.isPaused(now);
     if (!_autoPaused) _moving++;
-    state = _snapshot();
+    final stale = now.difference(_lastGoodFix) >= staleAfter(_intervalSec);
+    if (stale) _acc.signalLost();
+    state = _snapshot(hasFix: stale ? false : null);
   }
 
   TrackingState _snapshot({bool? hasFix}) {
@@ -257,6 +296,7 @@ class TrackingNotifier extends Notifier<TrackingState> {
 
   void pause() {
     if (state.status != TrackStatus.tracking) return;
+    _listenId++;
     _sub?.cancel(); // also stops the background notification
     _sub = null;
     _acc.breakSegment();
@@ -278,7 +318,7 @@ class TrackingNotifier extends Notifier<TrackingState> {
 
   void resume() {
     if (state.status != TrackStatus.paused) return;
-    _auto.reset(DateTime.now());
+    _setInterval(ref.read(gpsIntervalProvider));
     state = TrackingState(
       status: TrackStatus.tracking,
       mode: state.mode,
@@ -298,6 +338,7 @@ class TrackingNotifier extends Notifier<TrackingState> {
   /// Ends the session. Saves it unless [save] is false or it was too short.
   Future<void> stop({bool save = true}) async {
     if (!state.active) return;
+    _listenId++;
     _sub?.cancel();
     _sub = null;
     _timer?.cancel();

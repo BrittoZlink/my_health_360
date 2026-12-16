@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_health_360/core/units/interval.dart';
 import 'package:my_health_360/features/activity/gps/gps_core.dart';
 import 'package:my_health_360/features/activity/gps/tracking_models.dart';
 import 'package:my_health_360/features/activity/workout_catalog.dart';
@@ -176,6 +177,123 @@ void main() {
       expect(acc.distanceM, closeTo(1668, 15));
       expect(acc.splits.length, 1);
       expect(acc.splits.first.seconds, closeTo(360, 10));
+    });
+  });
+
+  group('Speed goes to zero when standing still', () {
+    SessionAccumulator riding() {
+      final acc = SessionAccumulator.forMode(TrackMode.twoWheeler);
+      for (var i = 0; i < 10; i++) {
+        acc.addFix(fix(lat0 + i * 0.0001, lon0, i * 2, speed: 11), i * 2); // 40 km/h
+      }
+      return acc;
+    }
+
+    test('the first reading after stopping shows 0', () {
+      final acc = riding();
+      expect(acc.currentSpeedKmh, closeTo(39.6, 0.1));
+      acc.addFix(fix(lat0 + 9 * 0.0001, lon0, 20, speed: 0), 20);
+      expect(acc.currentSpeedKmh, 0);
+    });
+
+    test('GPS drift while parked adds no distance or speed', () {
+      final acc = riding();
+      final before = acc.distanceM;
+      for (var i = 0; i < 100; i++) {
+        // Wanders up to about 8 m around the parking spot, accuracy 10 m.
+        acc.addFix(
+            fix(lat0 + 9 * 0.0001 + (i % 8) * 0.00001, lon0, 20 + i * 2, acc: 10, speed: 0.2), 20);
+        expect(acc.currentSpeedKmh, 0);
+      }
+      expect(acc.distanceM, before);
+    });
+
+    test('no distance is lost when moving off again', () {
+      final acc = riding();
+      acc.addFix(fix(lat0 + 9 * 0.0001, lon0, 20, speed: 0), 20);
+      acc.addFix(fix(lat0 + 10 * 0.0001, lon0, 60, speed: 5), 60);
+      expect(acc.distanceM, closeTo(10 * 11.12, 0.5));
+      expect(acc.currentSpeedKmh, closeTo(18, 0.1));
+    });
+
+    test('lost signal clears the speed', () {
+      final acc = riding()..signalLost();
+      expect(acc.currentSpeedKmh, 0);
+    });
+
+    test('walking with a reading every second keeps speed and distance', () {
+      final acc = SessionAccumulator.forMode(TrackMode.running);
+      for (var i = 0; i <= 60; i++) {
+        acc.addFix(fix(lat0 + i * 0.0000126, lon0, i, speed: 1.4), i); // 1.4 m per second
+        if (i > 3) expect(acc.currentSpeedKmh, closeTo(5, 0.3));
+      }
+      expect(acc.distanceM, closeTo(84, 4));
+    });
+
+    test('a phone that reports no speed still shows a walking speed', () {
+      final acc = SessionAccumulator.forMode(TrackMode.running);
+      for (var i = 0; i <= 60; i++) {
+        acc.addFix(fix(lat0 + i * 0.0000126, lon0, i, speed: 0), i);
+        if (i > 10) expect(acc.currentSpeedKmh, greaterThan(3));
+      }
+      expect(acc.distanceM, closeTo(84, 6));
+    });
+
+    test('readings 30 s apart use the new speed, not an average', () {
+      final acc = SessionAccumulator.forMode(TrackMode.car);
+      acc.addFix(fix(lat0, lon0, 0, speed: 20), 0);
+      acc.addFix(fix(lat0 + 0.005, lon0, 30, speed: 20), 30);
+      acc.addFix(fix(lat0 + 0.008, lon0, 60, speed: 5), 60);
+      expect(acc.currentSpeedKmh, closeTo(18, 0.1));
+    });
+  });
+
+  group('Vehicle modes', () {
+    test('ids survive saving and load back', () {
+      for (final m in TrackMode.values) {
+        expect(TrackMode.fromId(m.id), m);
+      }
+      expect(TrackMode.values.where((m) => m.isVehicle).map((m) => m.id),
+          ['two_wheeler', 'car', 'bus', 'train']);
+    });
+
+    test('vehicles have no calories, workout or pace', () {
+      for (final m in TrackMode.values.where((m) => m.isVehicle)) {
+        expect(metFor(m, 40), isNull);
+        expect(m.workoutTypeId, isNull);
+        expect(m.showsCalories, isFalse);
+        expect(m.usesPace, isFalse);
+      }
+    });
+
+    test('bus and train accept a weaker signal', () {
+      for (final (m, used) in [(TrackMode.train, true), (TrackMode.bus, true), (TrackMode.car, false)]) {
+        final acc = SessionAccumulator.forMode(m);
+        expect(acc.addFix(fix(lat0, lon0, 0, acc: 50), 0), used);
+      }
+    });
+  });
+
+  group('GPS interval', () {
+    test('the zero-speed and auto-pause checks grow with the interval', () {
+      expect(staleAfter(1).inSeconds, 6);
+      expect(staleAfter(2).inSeconds, 6);
+      expect(staleAfter(30).inSeconds, 62);
+      expect(autoPauseAfter(2).inSeconds, 8);
+      expect(autoPauseAfter(30).inSeconds, 62);
+    });
+
+    test('text and limits', () {
+      expect(formatInterval(1), '1 second');
+      expect(formatInterval(45), '45 seconds');
+      expect(formatInterval(90), '1 min 30 s');
+      expect(formatInterval(300), '5 min');
+      expect(formatInterval(3600), '1 hour');
+      expect(parseInterval('1'), 1);
+      expect(parseInterval(' 7 '), 7);
+      for (final bad in ['', '0', '-5', '1.5', 'abc', '3601']) {
+        expect(parseInterval(bad), isNull);
+      }
     });
   });
 

@@ -119,7 +119,8 @@ String dailySummaryCsv(List<DayStat> stats) => toCsv([
         'exercise_kcal',
         'weight_kg',
         'tracked_km',
-        'resting_bpm'
+        'resting_bpm',
+        'ride_km'
       ],
       for (final s in stats)
         [
@@ -137,6 +138,7 @@ String dailySummaryCsv(List<DayStat> stats) => toCsv([
           s.weightKg?.toStringAsFixed(1) ?? '',
           s.trackedKm == 0 ? '' : s.trackedKm.toStringAsFixed(2),
           s.restingBpm?.round() ?? '',
+          s.rideKm == 0 ? '' : s.rideKm.toStringAsFixed(2),
         ],
     ]);
 

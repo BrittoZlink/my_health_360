@@ -11,6 +11,7 @@ import '../../onboarding_profile/profile_state.dart';
 import '../activity_state.dart';
 import '../steps/step_service.dart';
 import 'activity_picker.dart';
+import 'tracking_settings_tiles.dart';
 import 'workout_timer_screen.dart';
 import '../../../core/i18n/i18n.dart';
 
@@ -206,6 +207,7 @@ class _StepControls extends ConsumerWidget {
               value: s.enabled,
               onChanged: (v) => n.setEnabled(v),
             ),
+            if (s.enabled) ...[const Divider(height: 1), const StepIntervalTile()],
             if (android && s.enabled) ...[
               const Divider(height: 1),
               SwitchListTile(
@@ -214,6 +216,7 @@ class _StepControls extends ConsumerWidget {
                 value: s.startOnBoot,
                 onChanged: (v) => n.setStartOnBoot(v),
               ),
+              const StepNotificationTile(),
               FutureBuilder<bool>(
                 future: StepService.ignoringBatteryOptimisation,
                 builder: (context, snap) => snap.data == false

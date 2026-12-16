@@ -3,9 +3,10 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/storage.dart';
+import '../../../core/units/interval.dart';
 import 'gps_core.dart';
 
-/// A finished running / cycling / two-wheeler session.
+/// A finished run, cycle ride or vehicle trip.
 class TrackedSession {
   const TrackedSession({
     required this.id,
@@ -31,7 +32,7 @@ class TrackedSession {
   /// Wall-clock time from start to stop.
   final int elapsedSec;
   final double distanceM;
-  final int kcal; // 0 for two-wheeler
+  final int kcal; // 0 for vehicles
   final double maxSpeedKmh;
   final double elevationGainM;
   final List<KmSplit> splits;
@@ -115,7 +116,7 @@ final trackedSessionsProvider = Provider<List<TrackedSession>>(
 
 // ---- Settings ---------------------------------------------------------------
 
-/// Speed alert for the two-wheeler mode, km/h (0 = off).
+/// Speed alert for the vehicle modes, km/h (0 = off).
 class SpeedAlertNotifier extends Notifier<int> {
   static const _key = 'track_speed_alert_v1';
   @override
@@ -126,6 +127,23 @@ class SpeedAlertNotifier extends Notifier<int> {
     await ref.read(sharedPrefsProvider).setInt(_key, state);
   }
 }
+
+/// Seconds between GPS readings, for every mode.
+class GpsIntervalNotifier extends Notifier<int> {
+  static const key = 'track_gps_interval_v1';
+  static const defaultSec = 2;
+
+  @override
+  int build() =>
+      (ref.read(sharedPrefsProvider).getInt(key) ?? defaultSec).clamp(kMinIntervalSec, kMaxIntervalSec);
+
+  Future<void> set(int sec) async {
+    state = sec.clamp(kMinIntervalSec, kMaxIntervalSec);
+    await ref.read(sharedPrefsProvider).setInt(key, state);
+  }
+}
+
+final gpsIntervalProvider = NotifierProvider<GpsIntervalNotifier, int>(GpsIntervalNotifier.new);
 
 final speedAlertProvider = NotifierProvider<SpeedAlertNotifier, int>(SpeedAlertNotifier.new);
 
